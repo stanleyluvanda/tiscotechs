@@ -276,36 +276,33 @@ async function loadAllScholarshipsForPartner(partner, signal) {
   };
   const items = new Map();
   const pageSize = 100;
-  await Promise.all([CT_SCH, CT_FEL, CT_FGA].map(async (contentType) => {
-    let expectedTotal;
-    const seen = new Set();
-    for (let page = 1; ; page++) {
-      await assertOwner();
-      const params = new URLSearchParams({ partnerEmail: email, contentType, status: "all", page: String(page), pageSize: String(pageSize) });
-      const res = await partnerAuthenticatedFetch(`/api/scholarships/partner/list?${params}`, { method: "GET", signal });
-      if (!res.ok) throw new Error(`Unable to load listings (HTTP ${res.status}).`);
-      const data = await res.json();
-      await assertOwner();
-      if (!Array.isArray(data.items) || !Number.isSafeInteger(data.total) || data.total < 0 ||
-          (expectedTotal !== undefined && expectedTotal !== data.total) ||
-          data.items.length !== Math.min(pageSize, Math.max(0, data.total - (page - 1) * pageSize))) {
-        throw new Error("Listings changed during retrieval. Refresh the page and try again.");
-      }
-      expectedTotal = data.total;
-      for (const item of data.items) {
-        const id = String(item?.id || "");
-        if (!id || seen.has(id) || items.has(id) ||
-            String(item.partnerEmail || "").trim().toLowerCase() !== email ||
-            (item.partnerId && String(item.partnerId) !== userId) ||
-            String(item.contentType || CT_SCH).toUpperCase() !== contentType) {
-          throw new Error("Unexpected listing ownership or response. Refresh and try again.");
-        }
-        seen.add(id);
-        items.set(id, normalizeScholarship(item));
-      }
-      if (seen.size === expectedTotal) break;
+  const allowedTypes = new Set([CT_SCH, CT_FEL, CT_FGA]);
+  let expectedTotal;
+  for (let page = 1; ; page++) {
+    await assertOwner();
+    const params = new URLSearchParams({ partnerEmail: email, contentType: "ALL", view: "compact", status: "all", page: String(page), pageSize: String(pageSize) });
+    const res = await partnerAuthenticatedFetch(`/api/scholarships/partner/list?${params}`, { method: "GET", signal });
+    if (!res.ok) throw new Error(`Unable to load listings (HTTP ${res.status}).`);
+    const data = await res.json();
+    await assertOwner();
+    if (!Array.isArray(data?.items) || !Number.isSafeInteger(data.total) || data.total < 0 ||
+        (expectedTotal !== undefined && expectedTotal !== data.total) ||
+        data.items.length !== Math.min(pageSize, Math.max(0, data.total - (page - 1) * pageSize))) {
+      throw new Error("Listings changed during retrieval. Refresh the page and try again.");
     }
-  }));
+    expectedTotal = data.total;
+    for (const item of data.items) {
+      const id = String(item?.id || "");
+      if (!id || items.has(id) ||
+          String(item.partnerEmail || "").trim().toLowerCase() !== email ||
+          (item.partnerId && String(item.partnerId) !== userId) ||
+          !allowedTypes.has(String(item.contentType || "").toUpperCase())) {
+        throw new Error("Unexpected listing ownership or response. Refresh and try again.");
+      }
+      items.set(id, normalizeScholarship(item));
+    }
+    if (items.size === expectedTotal) break;
+  }
   await assertOwner();
   return [...items.values()];
 }
@@ -653,7 +650,7 @@ export default function PartnerWelcome() {
           if (!controller.signal.aborted) {
             setSchErr(error?.message || "Failed to load listings");
             setLoadingScholarships(false);
-            controller.abort(); // Cancel remaining category requests on failure.
+            controller.abort(); // Cancel listing retrieval on failure.
           }
         })
         .finally(() => {
@@ -1439,7 +1436,7 @@ if (!user) {
 
                                 {sch.description && (
                                   <p className="mt-1 text-xs text-slate-600 line-clamp-2">
-                                    {truncate(stripHtml(sch.description), 180)}
+                                    {truncate(sch.description, 180)}
                                   </p>
                                 )}
 
