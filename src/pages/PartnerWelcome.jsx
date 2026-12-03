@@ -6,6 +6,7 @@ import Footer from "../components/Footer";
 import { isVerified } from "../lib/verifyGate";
 import VerifyGate from "../components/VerifyGate";
 import { ScholarsAuthSession } from "../lib/scholarsAuthSession";
+import { partnerAuthenticatedFetch } from "../lib/partnerAuthenticatedApi";
 
 import { getScholarshipGeoStats, aggregateGeoStatsByContinent, aggregateGeoStatsByCountry, clearScholarshipGeoCache } from "../utils/scholarshipsApi";
 
@@ -22,14 +23,6 @@ async function apiUpdatePartnerProfile(payload) {
   }
   return data.user;
 }
-
-/* ---------- API base (scholarships, etc.) ---------- */
-const API_BASE = (
-  import.meta.env.VITE_SCHOLARSHIPS_API_BASE ||
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE ||
-  "http://localhost:5000"
-).replace(/\/+$/, "");
 
 /* Are we running in "serverless/local only" mode? */
 const SERVERLESS =
@@ -255,84 +248,60 @@ function listingPublicPath(item) {
   return `/scholarship/${item.id}`;
 }
 
-async function loadAllScholarshipsForPartner(partner) {
-  const partnerEmail = (
-    partner?.email ||
-    partner?.userEmail ||
-    partner?.username ||
-    ""
-  ).toLowerCase();
+function listingOwnerKey(partner) {
+  const email = String(partner?.email || partner?.userEmail || partner?.username || "").trim().toLowerCase();
+  const id = String(partner?.id || partner?.userId || "").trim();
+  return email ? JSON.stringify([email, id]) : "";
+}
 
-  const partnerId = String(partner?.id || "");
-
-  const readLocal = () => {
-    const keys = [
-      "scholarships_local",
-      "partnerScholarships",
-      "scholarships",
-      "postedScholarships",
-    ];
-    let merged = [];
-    for (const k of keys) {
-      try {
-        const arr = JSON.parse(localStorage.getItem(k) || "[]");
-        if (Array.isArray(arr)) merged = merged.concat(arr);
-      } catch {
-        // ignore
-      }
+async function loadAllScholarshipsForPartner(partner, signal) {
+  const email = String(partner?.email || partner?.userEmail || partner?.username || "").trim().toLowerCase();
+  const ownerKey = listingOwnerKey(partner);
+  const userId = await ScholarsAuthSession.getUserId();
+  if (!email || !userId || !await ScholarsAuthSession.doesSessionExist()) {
+    throw new Error("Please log in again.");
+  }
+  const assertOwner = async () => {
+    if (signal.aborted || listingOwnerKey(getPartner()) !== ownerKey ||
+        !await ScholarsAuthSession.doesSessionExist() ||
+        await ScholarsAuthSession.getUserId() !== userId || signal.aborted) {
+      throw new Error("Your session has changed. Please log in again.");
     }
-    return merged.map(normalizeScholarship);
   };
-
-  if (SERVERLESS) {
-    return readLocal();
-  }
-
-  try {
-    const baseParams = new URLSearchParams();
-    if (partnerEmail) baseParams.set("partnerEmail", partnerEmail);
-    else if (partnerId) baseParams.set("partnerId", partnerId);
-
-    const fetchByType = async (ct) => {
-      const p = new URLSearchParams(baseParams);
-      p.set("contentType", ct);
-
-      const url = `${API_BASE}/api/scholarships?${p.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const data = await res.json().catch(() => ({}));
-      const list = Array.isArray(data.items)
-        ? data.items
-        : Array.isArray(data)
-        ? data
-        : [];
-
-      return list;
-    };
-
-    const [sch, fel, funded] = await Promise.all([
-      fetchByType(CT_SCH),
-      fetchByType(CT_FEL),
-      fetchByType(CT_FGA),
-    ]);
-
-    const merged = [...(sch || []), ...(fel || []), ...(funded || [])];
-
+  const items = new Map();
+  const pageSize = 100;
+  for (const contentType of [CT_SCH, CT_FEL, CT_FGA]) {
+    let expectedTotal;
     const seen = new Set();
-    const unique = [];
-    for (const it of merged) {
-      const id = String(it?.id || "");
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      unique.push(it);
+    for (let page = 1; ; page++) {
+      await assertOwner();
+      const params = new URLSearchParams({ partnerEmail: email, contentType, status: "all", page: String(page), pageSize: String(pageSize) });
+      const res = await partnerAuthenticatedFetch(`/api/scholarships/partner/list?${params}`, { method: "GET", signal });
+      if (!res.ok) throw new Error(`Unable to load listings (HTTP ${res.status}).`);
+      const data = await res.json();
+      await assertOwner();
+      if (!Array.isArray(data.items) || !Number.isSafeInteger(data.total) || data.total < 0 ||
+          (expectedTotal !== undefined && expectedTotal !== data.total) ||
+          data.items.length !== Math.min(pageSize, Math.max(0, data.total - (page - 1) * pageSize))) {
+        throw new Error("Listings changed during retrieval. Refresh the page and try again.");
+      }
+      expectedTotal = data.total;
+      for (const item of data.items) {
+        const id = String(item?.id || "");
+        if (!id || seen.has(id) || items.has(id) ||
+            String(item.partnerEmail || "").trim().toLowerCase() !== email ||
+            (item.partnerId && String(item.partnerId) !== userId) ||
+            String(item.contentType || CT_SCH).toUpperCase() !== contentType) {
+          throw new Error("Unexpected listing ownership or response. Refresh and try again.");
+        }
+        seen.add(id);
+        items.set(id, normalizeScholarship(item));
+      }
+      if (seen.size === expectedTotal) break;
     }
-
-    return unique.map(normalizeScholarship);
-  } catch (e) {
-    console.warn("[PartnerWelcome] API fetch failed, falling back to local:", e);
-    return readLocal();
   }
+  await assertOwner();
+  return [...items.values()];
 }
 
 // Independent geographical popup; existing listing details remain unchanged.
@@ -629,71 +598,57 @@ export default function PartnerWelcome() {
   const [pwErr, setPwErr] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const [allScholarships, setAllScholarships] = useState([]);
-
-  const partnerKey = useMemo(() => {
-    const email = (user?.email || user?.userEmail || user?.username || "").trim().toLowerCase();
-    const id = String(user?.id || user?.userId || "").trim();
-    return email || id || "";
-  }, [user?.email, user?.userEmail, user?.username, user?.id, user?.userId]);
-
-  const [loadingScholarships, setLoadingScholarships] = useState(false);
+  const [listingSnapshot, setListingSnapshot] = useState({ owner: "", items: [] });
+  const partnerKey = listingOwnerKey(user);
+  const [listingRefresh, setListingRefresh] = useState(0);
+  const [loadingScholarships, setLoadingScholarships] = useState(true);
   const [schErr, setSchErr] = useState("");
+  const listingRequest = useRef(null);
 
   useEffect(() => {
-    let alive = true;
-    let inFlight = false;
-
-    const load = async () => {
-      if (!partnerKey) return;
-      if (inFlight) return;
-      inFlight = true;
-
-      setSchErr("");
+    const invalidate = (event) => {
+      if (event.type === "storage" && event.key && !/auth|session|token|user/i.test(event.key)) return;
+      listingRequest.current?.abort();
+      setListingSnapshot({ owner: "", items: [] });
+      setStatsOpen(false);
+      setStatsItem(null);
+      setGeoItem(null);
       setLoadingScholarships(true);
-
-      try {
-        const list = await loadAllScholarshipsForPartner(user || {});
-        if (alive) setAllScholarships(Array.isArray(list) ? list : []);
-      } catch (e) {
-        if (alive) setSchErr(e?.message || "Failed to load listings");
-      } finally {
-        inFlight = false;
-        if (alive) setLoadingScholarships(false);
-      }
+      setSchErr("");
+      const next = getPartner();
+      setUser(previous => listingOwnerKey(previous) === listingOwnerKey(next) ? previous : next);
+      setListingRefresh(value => value + 1);
     };
+    const events = ["storage", "auth:changed", "user:updated"];
+    events.forEach(event => window.addEventListener(event, invalidate));
+    return () => events.forEach(event => window.removeEventListener(event, invalidate));
+  }, []);
 
-    load();
-
-    const onStorage = (e) => {
-      if (e?.key && e.key !== "partnerAuth") return;
-      load();
-    };
-
-    window.addEventListener("storage", onStorage);
-    return () => {
-      alive = false;
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [partnerKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    listingRequest.current = controller;
+    setListingSnapshot({ owner: "", items: [] });
+    setSchErr("");
+    setLoadingScholarships(Boolean(partnerKey));
+    if (partnerKey) {
+      loadAllScholarshipsForPartner(user, controller.signal)
+        .then(items => {
+          if (!controller.signal.aborted) setListingSnapshot({ owner: partnerKey, items });
+        })
+        .catch(error => {
+          if (!controller.signal.aborted) setSchErr(error?.message || "Failed to load listings");
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingScholarships(false);
+        });
+    }
+    return () => controller.abort();
+  }, [partnerKey, listingRefresh]);
 
   const myScholarships = useMemo(() => {
-    if (!user) return [];
-    const uId = user.id || "";
-    const uEmail = (user.email || user.userEmail || user.username || "").toLowerCase();
-    const uOrg = (user.orgName || "").trim().toLowerCase();
-
-    return allScholarships
-      .filter((s) => {
-        const byId = s.partnerId && String(s.partnerId) === String(uId);
-        const byEmail =
-          (s.partnerEmail && s.partnerEmail.toLowerCase() === uEmail) ||
-          (s.postedByEmail && s.postedByEmail.toLowerCase() === uEmail);
-        const byOrg = s.orgName && s.orgName.toLowerCase() === uOrg;
-        return byId || byEmail || byOrg;
-      })
-      .sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
-  }, [allScholarships, user]);
+    if (!partnerKey || listingSnapshot.owner !== partnerKey) return [];
+    return [...listingSnapshot.items].sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+  }, [listingSnapshot, partnerKey]);
 
   // Center-feed pagination only; keep the full listing array for statistics.
   const PAGE_SIZE = 25;
