@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import Session from "supertokens-web-js/recipe/session";
+import { AdminAuthSession } from "../lib/adminAuthSession.js";
 /*import { signOut } from "aws-amplify/auth";*/
 
 
@@ -39,9 +40,25 @@ function loadActiveUser() {
   const u = loadActiveUser();
   if (u) return u;*/
 function loadNavbarUser() {
-  // 1) If partner session exists, prefer partnerAuth.
-  // This avoids stale currentUser overriding the partner logo/name.
+  // Admin profiles must belong to the current browser tab.
+  const sessionUser = safeParse(
+    sessionStorage.getItem("currentUser")
+  );
+
+  const hasAdminToken = Boolean(
+    AdminAuthSession.getAccessToken()
+  );
+
+  if (
+    hasAdminToken &&
+    String(sessionUser?.role || "").toLowerCase() === "admin"
+  ) {
+    return sessionUser;
+  }
+
+  // Preserve existing Partner profile logic.
   const p = safeParse(localStorage.getItem("partnerAuth")) || null;
+
   if (p?.email) {
     return {
       role: "partner",
@@ -57,8 +74,15 @@ function loadNavbarUser() {
     };
   }
 
-  // 2) Otherwise use existing student/lecturer logic.
-  return loadActiveUser();
+  // Preserve existing Student and Lecturer profile logic.
+  const user = loadActiveUser();
+
+  // Never display an Admin profile inherited from shared storage.
+  if (String(user?.role || "").toLowerCase() === "admin") {
+    return null;
+  }
+
+  return user;
 }
 
   // 2) Fallback: partner session (does not affect student/lecturer)
@@ -234,22 +258,41 @@ const isAcademicBookReader =
   // When user clicks "Edit My Profile", we send them to dashboard with a flag
   const profileEditPath = `${dashboardPath}?editProfile=1`;
 
-  const handleLogout = async () => {
+  {/*const handleLogout = async () => {
     const roleParam =
-      role === "lecturer" ? "lecturer" : role === "partner" ? "partner" : "student";
+      role === "lecturer" ? "lecturer" : role === "partner" ? "partner" : "student";*/}
+  const handleLogout = async () => {
+  // Admin authentication uses a separate signed backend session.
+  if (role === "admin" || AdminAuthSession.getAccessToken()) {
+    try {
+      await AdminAuthSession.logout();
+    } catch {
+      window.alert(
+        "Local Admin sign-out will continue, but server session revocation could not be confirmed."
+      );
+    }
 
-    // ✅ important: actually sign out from Amplify/Cognito AND clear storage keys
-    await logoutEverywhere();
+    if (role === "admin") {
+      setUser(null);
+      setOpen(false);
+      navigate("/admin/login", { replace: true });
+      return;
+    }
+  }
 
-    // keep your existing UI cleanup behavior
-    setUser(null);
-    setOpen(false);
-    window.dispatchEvent(new Event("auth:changed"));
+  // Existing Student, Lecturer and Partner logout logic.
+  const roleParam =
+    role === "lecturer" ? "lecturer" : role === "partner" ? "partner" : "student";
 
-    // route by role
-    if (role === "partner") navigate("/partner/login");
-    else navigate(`/login?role=${roleParam}`);
-  };
+  await logoutEverywhere();
+
+  setUser(null);
+  setOpen(false);
+  window.dispatchEvent(new Event("auth:changed"));
+
+  if (role === "partner") navigate("/partner/login");
+  else navigate(`/login?role=${roleParam}`);
+};
 
   /* ===================== FIXED NAVBAR (portal) ===================== */
   const NavbarBar = (

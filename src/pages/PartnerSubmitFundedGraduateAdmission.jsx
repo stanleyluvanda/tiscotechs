@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REGIONS } from "../data/regions";
 import { FIELDS_OF_STUDY } from "../data/fieldsOfStudy";
-import { saveLocalScholarship } from "../utils/scholarshipsLocal"; // reuse local fallback helper
+import { Link, useSearchParams } from "react-router-dom";
 import Quill from "quill";
 import "quill/dist/quill.snow.css";
 import { partnerAuthenticatedFetch } from "../lib/partnerAuthenticatedApi";
+const ISOLATED_TEST = import.meta.env.DEV;
+const TEST_ORIGIN_ALLOWED = !ISOLATED_TEST || window.location.origin === "http://localhost:5176";
 const SizeStyle = Quill.import("attributors/style/size");
 
 SizeStyle.whitelist = [
@@ -387,6 +389,53 @@ function getYouTubeVideoId(url = "") {
 
 
 export default function PartnerSubmitFundedGraduateAdmission() {
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get("editId") || "";
+  return <PartnerFundedGraduateAdmissionForm key={editId || "create"} editId={editId} />;
+}
+
+function PartnerFundedGraduateAdmissionForm({ editId }) {
+  const isEditMode = Boolean(editId);
+
+  const [editLoading, setEditLoading] = useState(isEditMode);
+  const [editReady, setEditReady] = useState(false);
+  const [editRevision, setEditRevision] = useState(null);
+  const [editReviewStatus, setEditReviewStatus] = useState("");
+  const originalEditItemRef = useRef(null);
+  const submitLock = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [sessionInvalid, setSessionInvalid] = useState(false);
+  const sessionInvalidRef = useRef(false);
+  const aliveRef = useRef(true);
+  const mediaBusy = useRef({ image: false, logo: false });
+  const mediaVersion = useRef({ image: 0, logo: 0 });
+  useEffect(() => {
+    aliveRef.current = true;
+    const invalidate = () => {
+      sessionInvalidRef.current = true;
+      setSessionInvalid(true);
+      setEditReady(false);
+      originalEditItemRef.current = null;
+      mediaVersion.current.image++;
+      mediaVersion.current.logo++;
+      setErr("Account session changed. Reload this page before continuing.");
+    };
+    const storage = (event) => {
+      if (!event.key || ["partnerAuth", "currentUser"].includes(event.key)) invalidate();
+    };
+    window.addEventListener("auth:changed", invalidate);
+    window.addEventListener("storage", storage);
+    return () => {
+      aliveRef.current = false;
+      mediaVersion.current.image++;
+      mediaVersion.current.logo++;
+      window.removeEventListener("auth:changed", invalidate);
+      window.removeEventListener("storage", storage);
+    };
+  }, []);
+
+
+
   const [form, setForm] = useState({
     title: "",
     provider: "",
@@ -450,231 +499,251 @@ export default function PartnerSubmitFundedGraduateAdmission() {
   const logoImportTimerRef = useRef(null);
   const lastLogoImportedRef = useRef("");
 
-  async function forceImportHostedUrl(rawUrl) {
-    const raw = String(rawUrl || "").trim();
-    if (!raw) return;
+  // Load the existing opportunity in Partner edit mode.
+useEffect(() => {
+  if (sessionInvalid) return;
+  if (!TEST_ORIGIN_ALLOWED) { setEditLoading(false); setErr("Open http://localhost:5176 for isolated testing."); return; }
+  if (!isEditMode) {
+    setEditLoading(false);
+    setEditReady(false);
+    return;
+  }
 
-    const isHttp = /^https?:\/\//i.test(raw);
-    if (!isHttp) return;
+  const controller = new AbortController();
 
-    if (isCloudfrontUrl(raw)) {
-      setErr("");
-      setImgPreview(raw);
-      setForm((f) => ({ ...f, imageUrl: raw, imageData: "" }));
-      return;
-    }
-
-    if (pendingHostedRef.current === raw) return;
-
+  async function loadEditItem() {
     try {
+      setEditLoading(true);
+      setEditReady(false);
       setErr("");
-      setImportingHosted(true);
-      pendingHostedRef.current = raw;
+      setMsg("");
+      originalEditItemRef.current = null;
 
-      const j = await importHostedUrlToCloudfront(raw);
-      const cf = j?.cloudfrontUrl || j?.publicUrl || j?.cloudFrontUrl;
-      if (!cf) throw new Error("Import succeeded but no CloudFront URL returned.");
+      const res = await partnerAuthenticatedFetch(
+        `/api/scholarships/${encodeURIComponent(editId)}/partner-edit`,
+        {
+          method: "GET",
+          signal: controller.signal,
+        }
+      );
 
-      lastImportedRef.current = raw;
+      const data = await res.json();
 
-      setImgPreview(cf);
-      setForm((f) => ({ ...f, imageUrl: cf, imageData: "" }));
-    } catch (e) {
-      console.error(e);
-      setErr(String(e?.message || e || "Could not import hosted URL to CloudFront."));
+      if (!res.ok || data.ok === false) {
+        throw new Error(
+          data.error || "Unable to load this opportunity."
+        );
+      }
+
+      const item = data.item;
+
+      if (!item || typeof item !== "object" || String(item.id) !== editId || data.revision == null) {
+        throw new Error("Invalid opportunity response.");
+      }
+
+      if (
+        item.contentType !== "FUNDED_GRAD_ADMISSION"
+      ) {
+        throw new Error(
+          "This opportunity cannot be edited using this form."
+        );
+      }
+
+      if (controller.signal.aborted || !aliveRef.current || sessionInvalidRef.current) return;
+
+      const editableFields = [
+        "title",
+        "provider",
+        "country",
+        "level",
+        "field",
+        "link",
+        "partnerApplyUrl",
+        "description",
+        "eligibility",
+        "youtubeUrl",
+        "benefits",
+        "howToApply",
+        "additionalInformation",
+        "amount",
+        "notes",
+        "imageUrl",
+        "imageData",
+        "providerLogoUrl",
+        "providerLogoData",
+      ];
+
+      const loadedFields = {};
+
+      for (const field of editableFields) {
+        loadedFields[field] = String(item[field] ?? "");
+      }
+
+      const originalDeadline = String(item.deadline ?? "");
+
+      const isSingleDate =
+        /^\d{4}-\d{2}-\d{2}$/.test(originalDeadline);
+
+      const fundingTypes = Array.isArray(item.fundingType)
+        ? [...item.fundingType]
+        : item.fundingType
+          ? [String(item.fundingType)]
+          : [];
+
+      setForm((previous) => ({
+        ...previous,
+        ...loadedFields,
+        fundingType: fundingTypes,
+        deadlineMode: isSingleDate || !originalDeadline
+          ? "single"
+          : "range",
+        deadline: isSingleDate ? originalDeadline : "",
+        deadlineOpen: "",
+        deadlineClose: "",
+        deadlineManualText: isSingleDate
+          ? ""
+          : originalDeadline,
+      }));
+
+      setImgPreview(
+        item.imageUrl || item.imageData || ""
+      );
+
+      setLogoPreview(
+        item.providerLogoUrl ||
+        item.providerLogoData ||
+        ""
+      );
+
+      originalEditItemRef.current = item;
+      setFieldQuery(loadedFields.field);
+      setShowFieldMenu(false);
+      for (const [key, ref] of [
+        ["description", descQuillRef], ["eligibility", eligQuillRef],
+        ["benefits", beneQuillRef], ["howToApply", howQuillRef],
+        ["additionalInformation", additionalQuillRef],
+      ]) {
+        if (ref.current) {
+          ref.current.clipboard.dangerouslyPasteHTML(loadedFields[key], "silent");
+          ref.current.history.clear();
+        }
+      }
+
+      setEditRevision(
+        data.revision ?? item.revision ?? item.updatedAt ?? null
+      );
+
+      setEditReviewStatus(
+        data.reviewStatus ||
+        item.reviewStatus ||
+        item.status ||
+        ""
+      );
+
+      setEditReady(true);
+
+    } catch (error) {
+      if (controller.signal.aborted || !aliveRef.current || sessionInvalidRef.current) return;
+
+      setEditReady(false);
+      setErr(
+        error?.message || "Unable to load the opportunity."
+      );
+
     } finally {
-      setImportingHosted(false);
-      pendingHostedRef.current = "";
+      if (!controller.signal.aborted) {
+        setEditLoading(false);
+      }
     }
   }
 
-  async function forceImportLogoHostedUrl(rawUrl) {
+  loadEditItem();
+
+  return () => controller.abort();
+}, [editId, isEditMode, sessionInvalid]);
+
+
+
+
+  async function importMedia(kind, rawUrl) {
+    const logo = kind === "logo";
+    const field = logo ? "providerLogoUrl" : "imageUrl";
+    const dataField = logo ? "providerLogoData" : "imageData";
+    const preview = logo ? setLogoPreview : setImgPreview;
+    const busy = logo ? setImportingLogoHosted : setImportingHosted;
     const raw = String(rawUrl || "").trim();
-    if (!raw) return;
-
-    const isHttp = /^https?:\/\//i.test(raw);
-    if (!isHttp) return;
-
-    if (isCloudfrontUrl(raw)) {
-      setErr("");
-      setLogoPreview(raw);
-      setForm((f) => ({ ...f, providerLogoUrl: raw, providerLogoData: "" }));
-      return;
-    }
-
-    if (pendingLogoHostedRef.current === raw) return;
-
+    if (!raw || sessionInvalidRef.current || submitLock.current || (isEditMode && !editReady)) return;
+    if (isEditMode && raw === String(originalEditItemRef.current?.[field] || "").trim()) return;
+    if (isCloudfrontUrl(raw)) { preview(raw); return; }
+    if (!/^https?:\/\//i.test(raw)) return;
+    if (ISOLATED_TEST || mediaBusy.current[kind]) return;
+    const version = mediaVersion.current[kind];
+    mediaBusy.current[kind] = true;
+    busy(true);
     try {
-      setErr("");
-      setImportingLogoHosted(true);
-      pendingLogoHostedRef.current = raw;
-
-      const j = await importHostedUrlToCloudfront(raw);
-      const cf = j?.cloudfrontUrl || j?.publicUrl || j?.cloudFrontUrl;
-      if (!cf) throw new Error("Import succeeded but no CloudFront URL returned.");
-
-      lastLogoImportedRef.current = raw;
-
-      setLogoPreview(cf);
-      setForm((f) => ({ ...f, providerLogoUrl: cf, providerLogoData: "" }));
-    } catch (e) {
-      console.error(e);
-      setErr(String(e?.message || e || "Could not import hosted logo URL to CloudFront."));
+      const result = await importHostedUrlToCloudfront(raw);
+      const cf = result.cloudfrontUrl;
+      if (!isCloudfrontUrl(cf)) throw new Error("Invalid CloudFront image URL returned.");
+      if (!aliveRef.current || version !== mediaVersion.current[kind]) return;
+      preview(cf);
+      setForm(f => ({ ...f, [field]: cf, [dataField]: "" }));
+    } catch (error) {
+      if (aliveRef.current && version === mediaVersion.current[kind]) setErr(error.message || "Image import failed.");
     } finally {
-      setImportingLogoHosted(false);
-      pendingLogoHostedRef.current = "";
+      mediaBusy.current[kind] = false;
+      if (aliveRef.current) busy(false);
     }
   }
+  const forceImportLogoHostedUrl = raw => importMedia("logo", raw);
+  const forceImportHostedUrl = raw => importMedia("image", raw);
 
-  const onPickImage = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setErr("Please choose a valid image file (PNG/JPG/SVG).");
-      return;
-    }
-
+  async function pickMedia(kind, event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || sessionInvalid || submitLock.current || mediaBusy.current[kind] || (isEditMode && !editReady)) return;
+    if (ISOLATED_TEST) { setErr("Image uploads are unavailable in isolated testing."); return; }
+    if (!file.type.startsWith("image/")) { setErr("Please choose a valid image file."); return; }
+    const logo = kind === "logo";
+    const busy = logo ? setUploadingLogo : setUploadingImg;
+    const preview = logo ? setLogoPreview : setImgPreview;
+    const field = logo ? "providerLogoUrl" : "imageUrl";
+    const dataField = logo ? "providerLogoData" : "imageData";
+    const version = ++mediaVersion.current[kind];
+    mediaBusy.current[kind] = true;
+    busy(true);
     setErr("");
-    setUploadingImg(true);
-
     try {
-      if (!API_BASE) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = String(reader.result || "");
-          setImgPreview(dataUrl);
-          setForm((f) => ({ ...f, imageData: dataUrl, imageUrl: "" }));
-          setUploadingImg(false);
-        };
-        reader.onerror = () => {
-          setUploadingImg(false);
-          setErr("Failed to read the selected image.");
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
-
-      /*const safeName = (file.name || "image").replace(/[^\w.\-]+/g, "_");
-      const j = await getUploadUrl({ fileName: safeName, contentType: file.type });
-
-      if (!j?.uploadUrl || !j?.publicUrl) throw new Error("Missing uploadUrl/publicUrl from backend.");
-
-      await putFileToS3(j.uploadUrl, file);
-
-      setImgPreview(j.publicUrl);
-      setForm((f) => ({ ...f, imageUrl: j.publicUrl, imageData: "" }));*/
-
-      const optimizedFile = await optimizeImageFile(file, {
-  maxWidth: 1280,
-  maxHeight: 720,
-  quality: 0.58,
-});
-
-const safeName = (optimizedFile.name || "image.webp").replace(/[^\w.\-]+/g, "_");
-const j = await getUploadUrl({
-  fileName: safeName,
-  contentType: optimizedFile.type || "image/webp",
-});
-
-if (!j?.uploadUrl || !j?.publicUrl) {
-  throw new Error("Missing uploadUrl/publicUrl from backend.");
-}
-
-await putFileToS3(j.uploadUrl, optimizedFile);
-
-setImgPreview(j.publicUrl);
-setForm((f) => ({ ...f, imageUrl: j.publicUrl, imageData: "" }));
-
-
-
-
-    } catch (err2) {
-      console.error(err2);
-      setErr(String(err2?.message || err2 || "Image upload failed. Please try again."));
+      const optimized = await optimizeImageFile(file, logo ? {maxWidth:320,maxHeight:320,quality:0.55} : {maxWidth:1280,maxHeight:720,quality:0.58});
+      if (!aliveRef.current || version !== mediaVersion.current[kind]) return;
+      const {uploadUrl, publicUrl} = await getUploadUrl({fileName: optimized.name.replace(/[^\w.\-]+/g,"_"), contentType: optimized.type});
+      if (!isCloudfrontUrl(publicUrl)) throw new Error("Invalid CloudFront image URL returned.");
+      if (!aliveRef.current || version !== mediaVersion.current[kind]) return;
+      await putFileToS3(uploadUrl, optimized);
+      if (!aliveRef.current || version !== mediaVersion.current[kind]) return;
+      preview(publicUrl);
+      setForm(f => ({...f,[field]:publicUrl,[dataField]:""}));
+    } catch (error) {
+      if (aliveRef.current && version === mediaVersion.current[kind]) setErr(error.message || "Image upload failed.");
     } finally {
-      setUploadingImg(false);
+      mediaBusy.current[kind] = false;
+      if (aliveRef.current) busy(false);
     }
-  };
-
-  const onPickLogo = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setErr("Please choose a valid logo image file (PNG/JPG/SVG).");
-      return;
+  }
+  const onPickLogo = event => pickMedia("logo", event);
+  const onPickImage = event => pickMedia("image", event);
+  function clearMedia(kind) {
+    if (submitLock.current || sessionInvalid || mediaBusy.current[kind]) return;
+    mediaVersion.current[kind]++;
+    if (kind === "logo") {
+      setLogoPreview("");
+      setForm(f => ({...f,providerLogoUrl:"",providerLogoData:""}));
+    } else {
+      setImgPreview("");
+      setForm(f => ({...f,imageUrl:"",imageData:""}));
     }
-
-    setErr("");
-    setUploadingLogo(true);
-
-    try {
-      if (!API_BASE) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = String(reader.result || "");
-          setLogoPreview(dataUrl);
-          setForm((f) => ({ ...f, providerLogoData: dataUrl, providerLogoUrl: "" }));
-          setUploadingLogo(false);
-        };
-        reader.onerror = () => {
-          setUploadingLogo(false);
-          setErr("Failed to read the selected logo image.");
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
-
-      /*const safeName = (file.name || "logo").replace(/[^\w.\-]+/g, "_");
-      const j = await getUploadUrl({ fileName: safeName, contentType: file.type });
-
-      if (!j?.uploadUrl || !j?.publicUrl) throw new Error("Missing uploadUrl/publicUrl from backend.");
-
-      await putFileToS3(j.uploadUrl, file);
-
-      setLogoPreview(j.publicUrl);
-      setForm((f) => ({ ...f, providerLogoUrl: j.publicUrl, providerLogoData: "" }));*/
-
-      const optimizedFile = await optimizeImageFile(file, {
-  maxWidth: 320,
-  maxHeight: 320,
-  quality: 0.55,
-});
-
-const safeName = (optimizedFile.name || "logo.webp").replace(/[^\w.\-]+/g, "_");
-const j = await getUploadUrl({
-  fileName: safeName,
-  contentType: optimizedFile.type || "image/webp",
-});
-
-if (!j?.uploadUrl || !j?.publicUrl) {
-  throw new Error("Missing uploadUrl/publicUrl from backend.");
-}
-
-await putFileToS3(j.uploadUrl, optimizedFile);
-
-setLogoPreview(j.publicUrl);
-setForm((f) => ({ ...f, providerLogoUrl: j.publicUrl, providerLogoData: "" }));
-
-    } catch (err2) {
-      console.error(err2);
-      setErr(String(err2?.message || err2 || "Logo upload failed. Please try again."));
-    } finally {
-      setUploadingLogo(false);
-    }
-  };
-
-  const clearImage = () => {
-    setImgPreview("");
-    setForm((f) => ({ ...f, imageData: "", imageUrl: "" }));
-  };
-
-  const clearLogo = () => {
-    setLogoPreview("");
-    setForm((f) => ({ ...f, providerLogoData: "", providerLogoUrl: "" }));
-  };
-
+  }
+  const clearLogo = () => clearMedia("logo");
+  const clearImage = () => clearMedia("image");
 
   const countryOptions = useMemo(() => {
     if (form.continent === "All") {
@@ -691,36 +760,46 @@ setForm((f) => ({ ...f, providerLogoUrl: j.publicUrl, providerLogoData: "" }));
     return FIELDS_OF_STUDY.filter((f) => f.toLowerCase().includes(q));
   }, [fieldQuery]);
 
-  const onChange = (e) => {
-    const { name, value } = e.target;
+const onChange = (e) => {
+  const { name, value } = e.target;
+  if (submitLock.current || sessionInvalidRef.current) return;
+  if (name === "imageUrl") mediaVersion.current.image++;
+  if (name === "providerLogoUrl") mediaVersion.current.logo++;
 
-    setForm((f) => {
-      if (name === "continent") return { ...f, continent: value, country: "Multiple" };
-      if (name === "imageUrl") return { ...f, imageUrl: value, imageData: "" };
-      if (name === "providerLogoUrl") return { ...f, providerLogoUrl: value, providerLogoData: "" };
-      return { ...f, [name]: value };
-    });
+  setForm((f) => {
+    if (name === "continent") return { ...f, continent: value, country: "Multiple" };
+    if (name === "imageUrl") return { ...f, imageUrl: value, imageData: "" }; // clear banner base64
+    if (name === "providerLogoUrl") return { ...f, providerLogoUrl: value, providerLogoData: "" }; // ✅ NEW clear logo base64
+    return { ...f, [name]: value };
+  });
 
-    if (name === "imageUrl") setImgPreview("");
-    if (name === "providerLogoUrl") setLogoPreview("");
-  };
+  if (name === "imageUrl") setImgPreview("");
+  if (name === "providerLogoUrl") setLogoPreview(""); // ✅ NEW
+};
 
+  // ✅ Step B: update existing auto-import effect to use forceImportHostedUrl
   useEffect(() => {
     const raw = String(form.imageUrl || "").trim();
 
     if (importTimerRef.current) clearTimeout(importTimerRef.current);
-    if (!raw) return;
+    if (isEditMode && (!editReady || raw === String(originalEditItemRef.current?.imageUrl || "").trim())) return;
+    if (!raw || ISOLATED_TEST || uploadingImg || importingHosted || sessionInvalid) return;
 
+    // if already CloudFront, just preview it
     if (isCloudfrontUrl(raw)) {
       setImgPreview(raw);
       return;
     }
 
+    // ✅ Change 2 + 3: do NOT reject data:, and only proceed for http(s) OR data:image;base64
     const isHttp = /^https?:\/\//i.test(raw);
+    const isDataImage = /^data:image\/[a-z0-9.+-]+;base64,/i.test(raw);
     if (!isHttp) return;
 
+    // avoid re-import loop for the same raw URL
     if (lastImportedRef.current === raw) return;
 
+    // debounce typing
     importTimerRef.current = setTimeout(() => {
       forceImportHostedUrl(raw);
     }, 700);
@@ -729,33 +808,7 @@ setForm((f) => ({ ...f, providerLogoUrl: j.publicUrl, providerLogoData: "" }));
       if (importTimerRef.current) clearTimeout(importTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.imageUrl]);
-
-  useEffect(() => {
-    const raw = String(form.providerLogoUrl || "").trim();
-
-    if (logoImportTimerRef.current) clearTimeout(logoImportTimerRef.current);
-    if (!raw) return;
-
-    if (isCloudfrontUrl(raw)) {
-      setLogoPreview(raw);
-      return;
-    }
-
-    const isHttp = /^https?:\/\//i.test(raw);
-    if (!isHttp) return;
-
-    if (lastLogoImportedRef.current === raw) return;
-
-    logoImportTimerRef.current = setTimeout(() => {
-      forceImportLogoHostedUrl(raw);
-    }, 700);
-
-    return () => {
-      if (logoImportTimerRef.current) clearTimeout(logoImportTimerRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.providerLogoUrl]);
+  }, [form.imageUrl, isEditMode, editReady, uploadingImg, sessionInvalid]);
 
   const toggleFunding = (v) => {
     setForm((f) => {
@@ -766,6 +819,38 @@ setForm((f) => ({ ...f, providerLogoUrl: j.publicUrl, providerLogoData: "" }));
       };
     });
   };
+
+
+
+  useEffect(() => {
+  const raw = String(form.providerLogoUrl || "").trim();
+
+  if (logoImportTimerRef.current) clearTimeout(logoImportTimerRef.current);
+  if (isEditMode && (!editReady || raw === String(originalEditItemRef.current?.providerLogoUrl || "").trim())) return;
+  if (!raw || ISOLATED_TEST || uploadingLogo || importingLogoHosted || sessionInvalid) return;
+
+  if (isCloudfrontUrl(raw)) {
+    setLogoPreview(raw);
+    return;
+  }
+
+  const isHttp = /^https?:\/\//i.test(raw);
+  const isDataImage = /^data:image\/[a-z0-9.+-]+;base64,/i.test(raw);
+  if (!isHttp) return;
+
+  if (lastLogoImportedRef.current === raw) return;
+
+  logoImportTimerRef.current = setTimeout(() => {
+    forceImportLogoHostedUrl(raw);
+  }, 700);
+
+  return () => {
+    if (logoImportTimerRef.current) clearTimeout(logoImportTimerRef.current);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [form.providerLogoUrl, isEditMode, editReady, uploadingLogo, sessionInvalid]);
+
+
 
   const descHostRef = useRef(null);
   const eligHostRef = useRef(null);
@@ -815,10 +900,236 @@ setForm((f) => ({ ...f, providerLogoUrl: j.publicUrl, providerLogoData: "" }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    for (const ref of [descQuillRef, eligQuillRef, beneQuillRef, howQuillRef, additionalQuillRef]) {
+      ref.current?.enable(!submitting && !sessionInvalid && (isEditMode ? editReady && !editLoading : !ISOLATED_TEST));
+    }
+  }, [isEditMode, editReady, editLoading, submitting, sessionInvalid]);
+
+  /** ===== Submit (API-first, then local fallback) ===== */
   const submit = async (e) => {
     e.preventDefault();
+    if (submitLock.current || sessionInvalidRef.current) return;
+    if (ISOLATED_TEST && !isEditMode) { setErr("Creation is unavailable in isolated testing."); return; }
+    if (mediaBusy.current.image || mediaBusy.current.logo) { setErr("Please wait for image operations to finish."); return; }
+    submitLock.current = true;
+    setSubmitting(true);
+    try { await submitListing(); }
+    finally { submitLock.current = false; if (aliveRef.current) setSubmitting(false); }
+  };
+  const submitListing = async () => {
     setMsg("");
     setErr("");
+
+
+    // Prevent submission before the existing listing is loaded.
+if (isEditMode) {
+  if (editLoading || !editReady || !originalEditItemRef.current) {
+    setErr("Please wait until the opportunity has loaded successfully.");
+    return;
+  }
+
+  if (uploadingImg || uploadingLogo || importingHosted || importingLogoHosted) {
+    setErr("Please wait until all image operations have completed.");
+    return;
+  }
+
+  // Authenticated edit submission (never falls through to create).
+  const original = originalEditItemRef.current;
+
+if (!form.title.trim() || !form.provider.trim()) {
+  setErr("Please provide both Title and Provider.");
+  return;
+}
+
+const editableFields = [
+  "title",
+  "provider",
+  "country",
+  "level",
+  "field",
+  "fundingType",
+  "link",
+  "partnerApplyUrl",
+  "description",
+  "eligibility",
+  "youtubeUrl",
+  "benefits",
+  "howToApply",
+  "additionalInformation",
+  "amount",
+  "notes",
+  "imageUrl",
+  "imageData",
+  "providerLogoUrl",
+  "providerLogoData",
+];
+
+const changes = {};
+
+for (const field of editableFields) {
+  const previousValue =
+    field === "fundingType"
+      ? Array.isArray(original[field])
+        ? original[field]
+        : original[field]
+          ? [String(original[field])]
+          : []
+      : String(original[field] ?? "");
+
+  const nextValue =
+    field === "fundingType"
+      ? form[field]
+      : String(form[field] ?? "");
+
+  if (
+    JSON.stringify(previousValue) !==
+    JSON.stringify(nextValue)
+  ) {
+    changes[field] = nextValue;
+  }
+}
+
+// Preserve the original deadline unless its controls were changed.
+const originalDeadline = String(original.deadline ?? "");
+const originalIsSingleDate =
+  /^\d{4}-\d{2}-\d{2}$/.test(originalDeadline);
+
+const originalDeadlineMode =
+  originalIsSingleDate || !originalDeadline
+    ? "single"
+    : "range";
+
+const deadlineChanged =
+  form.deadlineMode !== originalDeadlineMode ||
+  form.deadline !==
+    (originalIsSingleDate ? originalDeadline : "") ||
+  Boolean(form.deadlineOpen) ||
+  Boolean(form.deadlineClose) ||
+  form.deadlineManualText !==
+    (originalIsSingleDate ? "" : originalDeadline);
+
+if (deadlineChanged) {
+  let nextDeadline = "";
+
+  if (form.deadlineMode === "single") {
+    nextDeadline = form.deadline
+      ? formatDateForDisplay(form.deadline)
+      : "";
+  } else {
+    const openText = form.deadlineOpen
+      ? formatDateForDisplay(form.deadlineOpen)
+      : "";
+
+    const closeText = form.deadlineClose
+      ? formatDateForDisplay(form.deadlineClose)
+      : "";
+
+    const manualText = String(
+      form.deadlineManualText || ""
+    ).trim();
+
+    if (openText && closeText) {
+      nextDeadline = `${openText} – ${closeText}`;
+    } else if (openText) {
+      nextDeadline = `Opens ${openText}`;
+    } else if (closeText) {
+      nextDeadline = `Closes ${closeText}`;
+    }
+
+    if (manualText) {
+      nextDeadline = nextDeadline
+        ? `${nextDeadline} • ${manualText}`
+        : manualText;
+    }
+  }
+
+  if (nextDeadline !== originalDeadline) {
+    changes.deadline = nextDeadline;
+  }
+}
+
+// Validate newly changed image URLs.
+for (const field of ["imageUrl", "providerLogoUrl"]) {
+  if (
+    Object.hasOwn(changes, field) &&
+    changes[field] &&
+    !isCloudfrontUrl(changes[field])
+  ) {
+    setErr("Please complete the image import before saving.");
+    return;
+  }
+}
+
+if (Object.keys(changes).length === 0) {
+  setMsg("No changes detected.");
+  return;
+}
+
+try {
+  setEditLoading(true);
+
+  const res = await partnerAuthenticatedFetch(
+    `/api/scholarships/${encodeURIComponent(editId)}/partner-edit`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        revision: editRevision,
+        changes,
+      }),
+    }
+  );
+
+  const data = await res.json();
+
+  if (!res.ok || data.ok !== true) {
+    throw new Error(
+      data.error || "Unable to save your changes."
+    );
+  }
+
+  if (!aliveRef.current || sessionInvalidRef.current) return;
+  setEditRevision(data.revision);
+
+  setEditReviewStatus(
+    data.reviewStatus || data.status || "pending"
+  );
+
+  originalEditItemRef.current = {
+    ...original,
+    ...changes,
+    updatedAt: data.revision,
+    status: data.status || original.status,
+    reviewStatus:
+      data.reviewStatus || data.status || "pending",
+  };
+
+  setMsg(
+    data.changed === false
+      ? "No changes detected."
+      : data.pendingRevision === true
+        ? "Revision submitted for Admin review. The original approved listing remains unchanged."
+        : data.status === "approved"
+          ? "Changes saved. No pending revision remains."
+          : "Changes saved. This listing remains pending Admin approval."
+  );
+
+  // Require a fresh retrieval before another edit submission.
+  setMsg(previous => previous + " Reload the page to make further edits.");
+  setEditReady(false);
+
+} catch (error) {
+  if ([401, 403, 409].includes(error?.status)) setEditReady(false);
+  setErr(error?.status === 409 ? "This opportunity has changed. Reload the page before editing again." : error?.message || "Unable to save your changes.");
+} finally {
+  setEditLoading(false);
+}
+
+return;
+}
 
     if (!form.title.trim() || !form.provider.trim()) {
       setErr("Please provide both Title and Provider.");
@@ -974,6 +1285,8 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
           data = JSON.parse(txt);
         } catch {}
 
+        if (!aliveRef.current || sessionInvalidRef.current) return;
+        if (data.ok === false || !data.id) throw new Error("Submission response could not be confirmed. Check your dashboard before retrying.");
         setMsg(`Saved! Funded Graduate Admission #${data?.id ?? ""} created.`);
         setErr("");
         resetFormAndEditors();
@@ -994,16 +1307,7 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
 }
     }
 
-    try {
-      const saved = saveLocalScholarship(payload, "scholarships_local");
-      setMsg(
-        `Submitted (saved locally). ${saved?.id ? `#${saved.id}` : ""}`
-      );
-      setErr("");
-      resetFormAndEditors();
-    } catch (localErr) {
-      setErr(`Failed to submit: ${localErr?.message || "Unknown error"}`);
-    }
+    setErr("Scholarships API is not configured. Nothing was saved.");
   };
 
   function resetFormAndEditors() {
@@ -1070,9 +1374,9 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#eef3ff] via-white to-[#f5f7fb]">
       <div className="max-w-3xl lg:max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold">Submit Funded Graduate Admission</h1>
+        <h1 className="text-2xl font-bold">{isEditMode ? "Edit Funded Graduate Admission" : "Submit Funded Graduate Admission"}</h1>
         <p className="mt-1 text-slate-600">
-          Partners and universities can list funded graduate admission opportunities here.
+          {isEditMode ? "Update your existing opportunity and submit changes for review." : "Partners and universities can list funded graduate admission opportunities here."}
         </p>
 
         <div className="mt-6 bg-white border border-slate-200 rounded-2xl shadow-sm">
@@ -1098,7 +1402,13 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
               </div>
             )}
 
+            {isEditMode && <div className="mb-4 text-sm text-slate-600">
+              {editLoading ? "Loading or saving opportunity…" : editReviewStatus ? `Review status: ${editReviewStatus}` : ""}
+              {" "}<Link to="/partner/dashboard" className="underline">Back to dashboard</Link>
+            </div>}
+            {ISOLATED_TEST && <p className="mb-4 text-sm text-slate-600">Isolated testing: creation, image uploads and external image imports are unavailable.</p>}
             <form onSubmit={submit} className="space-y-6">
+              <fieldset disabled={submitting || sessionInvalid || (isEditMode ? editLoading || !editReady : ISOLATED_TEST)} className="space-y-6 min-w-0">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <label className="block">
                   <div className="text-sm font-medium">Program Title/Name *</div>
@@ -1121,7 +1431,7 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
                     className="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm"
                   />
                 </label>
-                <label className="block">
+                {!isEditMode && <label className="block">
   <div className="text-sm font-medium">Promotion Type</div>
 
   <select
@@ -1146,7 +1456,7 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
   <p className="mt-1 text-xs text-slate-500">
     Featured opportunities can appear in the Featured University-Funded Opportunities section after admin approval.
   </p>
-</label>
+</label>}
 
                 <label className="block">
                   <div className="text-sm font-medium">Continent</div>
@@ -1172,7 +1482,7 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
                     onChange={onChange}
                     className="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm"
                   >
-                    {countryOptions.map((c) => (
+                    {(isEditMode && form.country && !countryOptions.includes(form.country) ? [form.country, ...countryOptions] : countryOptions).map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
@@ -1186,11 +1496,11 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
                     name="level"
                     value={form.level}
                     onChange={onChange}
-                    required
+                    required={!isEditMode}
                     className="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm"
                   >
                     <option value="">— Select —</option>
-                    {LEVEL_OPTIONS.map((lv) => (
+                    {(isEditMode && form.level && !LEVEL_OPTIONS.includes(form.level) ? [form.level, ...LEVEL_OPTIONS] : LEVEL_OPTIONS).map((lv) => (
                       <option key={lv} value={lv}>
                         {lv}
                       </option>
@@ -1402,13 +1712,9 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
                   <div className="text-sm font-medium">Hosted Logo URL</div>
                   <input
                     name="providerLogoUrl"
+                    disabled={ISOLATED_TEST || uploadingLogo || importingLogoHosted}
                     value={form.providerLogoUrl}
                     onChange={onChange}
-                    onPaste={(e) => {
-                      const pasted = (e.clipboardData || window.clipboardData)?.getData("text") || "";
-                      setTimeout(() => forceImportLogoHostedUrl(pasted), 0);
-                    }}
-                    onBlur={() => forceImportLogoHostedUrl(form.providerLogoUrl)}
                     placeholder="https://example.edu/logo.png"
                     className="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm"
                   />
@@ -1423,13 +1729,14 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
 
                 <div className="flex items-center gap-3">
                   <label className="inline-flex items-center px-3 py-2 border border-slate-300 rounded cursor-pointer text-sm hover:bg-white">
-                    <input type="file" accept="image/*" onChange={onPickLogo} className="hidden" />
+                    <input type="file" accept="image/*" disabled={ISOLATED_TEST || uploadingLogo || importingLogoHosted} onChange={onPickLogo} className="hidden" />
                     Choose Logo…
                   </label>
                   {uploadingLogo && <span className="text-xs text-slate-500">Processing logo…</span>}
                   {!!logoPreview && (
                     <button
                       type="button"
+                      disabled={ISOLATED_TEST || uploadingLogo || importingLogoHosted}
                       onClick={clearLogo}
                       className="text-xs border border-slate-300 rounded px-2 py-1 hover:bg-white"
                     >
@@ -1461,13 +1768,9 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
                   <div className="text-sm font-medium">Hosted Image URL</div>
                   <input
                     name="imageUrl"
+                    disabled={ISOLATED_TEST || uploadingImg || importingHosted}
                     value={form.imageUrl}
                     onChange={onChange}
-                    onPaste={(e) => {
-                      const pasted = (e.clipboardData || window.clipboardData)?.getData("text") || "";
-                      setTimeout(() => forceImportHostedUrl(pasted), 0);
-                    }}
-                    onBlur={() => forceImportHostedUrl(form.imageUrl)}
                     placeholder="https://example.edu/banner.png"
                     className="mt-1 w-full border border-slate-300 rounded px-3 py-2 text-sm"
                   />
@@ -1482,13 +1785,14 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
 
                 <div className="flex items-center gap-3">
                   <label className="inline-flex items-center px-3 py-2 border border-slate-300 rounded cursor-pointer text-sm hover:bg-white">
-                    <input type="file" accept="image/*" onChange={onPickImage} className="hidden" />
+                    <input type="file" accept="image/*" disabled={ISOLATED_TEST || uploadingImg || importingHosted} onChange={onPickImage} className="hidden" />
                     Choose Image…
                   </label>
                   {uploadingImg && <span className="text-xs text-slate-500">Processing image…</span>}
                   {!!imgPreview && (
                     <button
                       type="button"
+                      disabled={ISOLATED_TEST || uploadingImg || importingHosted}
                       onClick={clearImage}
                       className="text-xs border border-slate-300 rounded px-2 py-1 hover:bg-white"
                     >
@@ -1645,9 +1949,10 @@ const res = await partnerAuthenticatedFetch("/api/scholarships/partner/create", 
 
               <div className="pt-2">
                 <button className="rounded bg-blue-600 text-white px-4 py-2 text-sm font-semibold hover:bg-blue-700">
-                  Submit Funded Graduate Admission
+                  {submitting ? "Saving…" : isEditMode ? "Save Changes & Submit for Approval" : "Submit Funded Graduate Admission"}
                 </button>
               </div>
+              </fieldset>
             </form>
           </div>
         </div>

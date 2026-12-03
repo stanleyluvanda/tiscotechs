@@ -1,20 +1,42 @@
 // src/pages/AdminDashboard.jsx
+import { useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { AdminAuthSession } from "../lib/adminAuthSession.js";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const logout = () => {
-    localStorage.removeItem("adminAuth");
-    navigate("/admin/login", { replace: true });
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logoutInProgress = useRef(false);
+
+  const logout = async () => {
+    if (logoutInProgress.current) return;
+
+    logoutInProgress.current = true;
+    setLoggingOut(true);
+
+    try {
+      await AdminAuthSession.logout();
+    } catch {
+      window.alert(
+        "Local Admin sign-out will continue, but server session revocation could not be confirmed."
+      );
+    } finally {
+      navigate("/admin/login", { replace: true });
+    }
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-10">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-        <button onClick={logout} className="text-sm text-slate-600 hover:underline">
-          Logout
-        </button>
+  <button
+  onClick={logout}
+  disabled={loggingOut}
+  className="text-sm text-slate-600 hover:underline disabled:opacity-60"
+>
+  {loggingOut ? "Logging out…" : "Logout"}
+</button>
+
       </div>
       <p className="text-slate-600 mt-1">Choose what you want to manage.</p>
 

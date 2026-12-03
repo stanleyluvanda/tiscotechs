@@ -1,4 +1,3 @@
-
 // src/App.jsx
 import { lazy, Suspense } from "react";
 import {
@@ -11,7 +10,7 @@ import {
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar.jsx";
-/*import Footer from "./components/Footer.jsx";*/
+import RequireAdminSession from "./components/RequireAdminSession.jsx";
 import AuthCallback from "./pages/AuthCallback.jsx";
 import Home from "./pages/Home.jsx";
 import { getLoggedInUser } from "./lib/authState.js";
@@ -200,22 +199,6 @@ function RedirectAuthenticatedSignup({ children }) {
   return children;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 function NotFound() {
   const u = getLoggedInUser();
 
@@ -307,7 +290,9 @@ export default function App() {
 
           <Route path="/admin/login" element={<AdminLogin />} />
 
-          <Route element={<RequireRole role="admin" redirectTo="/admin/login" />}>
+          {/*<Route element={<RequireRole role="admin" redirectTo="/admin/login" />}>*/}
+          <Route element={<RequireAdminSession />}>
+
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/members" element={<AdminMembers />} />
 
