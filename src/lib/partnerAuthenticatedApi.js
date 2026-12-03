@@ -196,18 +196,6 @@ export async function partnerAuthenticatedFetch(
     );
   }
 
-  // The protected listing endpoint is currently test-only.
-  if (
-    !localDevelopment &&
-    pathname === "/api/scholarships/partner/list"
-  ) {
-    throw new PartnerApiError(
-      "The protected Partner listing API has not been enabled for production.",
-      503,
-      "PRODUCTION_ROUTE_NOT_ENABLED"
-    );
-  }
-
   const apiBase = useTestApi
     ? PARTNER_EDIT_TEST_API_BASE
     : PARTNER_API_BASE;
