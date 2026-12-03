@@ -76,14 +76,20 @@ function getPartner() {
   localStorage.setItem("partnerAuth", JSON.stringify(p));
   window.dispatchEvent(new Event("storage"));
 }*/
-function setPartner(p) {
+const profileHydrationEvents = new WeakSet();
+
+function setPartner(p, profileHydration = false) {
+  const sameOwner = profileHydration && listingOwnerKey(p) === listingOwnerKey(getPartner());
   localStorage.setItem("partnerAuth", JSON.stringify(p));
 
   localStorage.setItem("currentUser", JSON.stringify(p));
   sessionStorage.setItem("currentUser", JSON.stringify(p));
 
-  window.dispatchEvent(new Event("storage"));
-  window.dispatchEvent(new Event("auth:changed"));
+  for (const type of ["storage", "auth:changed"]) {
+    const event = new Event(type);
+    if (sameOwner) profileHydrationEvents.add(event);
+    window.dispatchEvent(event);
+  }
 }
 
 async function sha256Hex(str) {
@@ -270,7 +276,7 @@ async function loadAllScholarshipsForPartner(partner, signal) {
   };
   const items = new Map();
   const pageSize = 100;
-  for (const contentType of [CT_SCH, CT_FEL, CT_FGA]) {
+  await Promise.all([CT_SCH, CT_FEL, CT_FGA].map(async (contentType) => {
     let expectedTotal;
     const seen = new Set();
     for (let page = 1; ; page++) {
@@ -299,7 +305,7 @@ async function loadAllScholarshipsForPartner(partner, signal) {
       }
       if (seen.size === expectedTotal) break;
     }
-  }
+  }));
   await assertOwner();
   return [...items.values()];
 }
@@ -471,8 +477,14 @@ export default function PartnerWelcome() {
 
         if (profileLoadedFor === email) return;
 
+        const profileOwner = listingOwnerKey(getPartner());
+        if (profileOwner !== listingOwnerKey(user)) return;
+        const profileSession = await ScholarsAuthSession.getUserId();
         const u = await partnerGetProfile(email);
-        if (cancelled) return;
+        if (cancelled || !profileSession ||
+            !await ScholarsAuthSession.doesSessionExist() ||
+            await ScholarsAuthSession.getUserId() !== profileSession ||
+            cancelled || listingOwnerKey(getPartner()) !== profileOwner) return;
 
         /*const next = {
           ...user,
@@ -565,7 +577,7 @@ export default function PartnerWelcome() {
       .toLowerCase(),
 };
 
-        setPartner(next);
+        setPartner(next, true);
         setUser(next);
 
         setForm((f) => ({
@@ -607,6 +619,8 @@ export default function PartnerWelcome() {
 
   useEffect(() => {
     const invalidate = (event) => {
+      // Only ignore this module’s own same-owner profile hydration events.
+      if (profileHydrationEvents.has(event)) return;
       if (event.type === "storage" && event.key && !/auth|session|token|user/i.test(event.key)) return;
       listingRequest.current?.abort();
       setListingSnapshot({ owner: "", items: [] });
@@ -636,7 +650,11 @@ export default function PartnerWelcome() {
           if (!controller.signal.aborted) setListingSnapshot({ owner: partnerKey, items });
         })
         .catch(error => {
-          if (!controller.signal.aborted) setSchErr(error?.message || "Failed to load listings");
+          if (!controller.signal.aborted) {
+            setSchErr(error?.message || "Failed to load listings");
+            setLoadingScholarships(false);
+            controller.abort(); // Cancel remaining category requests on failure.
+          }
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoadingScholarships(false);
@@ -687,6 +705,7 @@ export default function PartnerWelcome() {
     );
   }, [myScholarships]);
 
+  const listingStatsReady = Boolean(partnerKey && listingSnapshot.owner === partnerKey && !loadingScholarships && !schErr);
   const totalPosted = myScholarships.length;
   const pendingCount = myScholarships.filter((s) => {
     const st = String(s.status || "").toLowerCase();
@@ -1118,17 +1137,17 @@ if (!user) {
                 <div className="flex items-end justify-between gap-4">
                   <div className="flex-1">
                     <div className="mt-1 text-2xl font-bold text-slate-900 leading-none">
-                      {totalPosted}
+                      {listingStatsReady ? totalPosted : "—"}
                     </div>
                   </div>
                   <div className="flex-1 text-center">
                     <div className="mt-1 text-xl font-semibold text-slate-900 leading-none">
-                      {pendingCount}
+                      {listingStatsReady ? pendingCount : "—"}
                     </div>
                   </div>
                   <div className="flex-1 text-right">
                     <div className="mt-1 text-xl font-semibold text-slate-900 leading-none">
-                      {approvedCount}
+                      {listingStatsReady ? approvedCount : "—"}
                     </div>
                   </div>
                 </div>
@@ -1143,27 +1162,27 @@ if (!user) {
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5">
                     <div className="text-[11px] text-slate-500 leading-tight">Views</div>
                     <div className="text-xl font-bold text-slate-900 leading-none">
-                      {clickTotals.views}
+                      {listingStatsReady ? clickTotals.views : "—"}
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5">
                     <div className="text-[11px] text-slate-500 leading-tight">Clicks on Apply</div>
                     <div className="text-xl font-bold text-slate-900 leading-none">
-                      {clickTotals.apply}
+                      {listingStatsReady ? clickTotals.apply : "—"}
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5">
                     <div className="text-[11px] text-slate-500 leading-tight">Website visits</div>
                     <div className="text-xl font-bold text-slate-900 leading-none">
-                      {clickTotals.website}
+                      {listingStatsReady ? clickTotals.website : "—"}
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-0.5 text-[11px] text-slate-500 leading-tight text-center">
-                  Totals across all your listings.
+                  {listingStatsReady ? "Totals across all your listings." : loadingScholarships ? "Loading listing statistics…" : "Listing statistics unavailable."}
                 </div>
               </div>
             </div>
