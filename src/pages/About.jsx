@@ -10,7 +10,7 @@ export default function About() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      {/* ✅ FULL-WIDTH HERO — keep current hero image and wording */}
+      {/* ✅ FULL-WIDTH HERO — existing image with expanded introduction */}
       <header className="relative flex min-h-[60vh] w-full items-center overflow-hidden border-b border-slate-200 md:min-h-[72vh]">
         <div
           className="absolute inset-0 bg-cover bg-center"
@@ -32,7 +32,8 @@ export default function About() {
             <span className="font-semibold text-white">
               We provide a secure digital platform where students, lecturers, institutions, and education-finance partners connect through knowledge-sharing, academic resources, and equitable funding opportunities.
             </span>{" "}
-            Our mission is to remove barriers to education by delivering transparent, responsible, and sustainable services that support learning, collaboration, and global academic growth.
+            Through our University, Country, and Global Academic Platforms, students and lecturers can exchange ideas, share knowledge and perspectives, and engage in meaningful discussions on academic, economic, social, and political issues affecting their universities, communities, societies, countries, and the world at large.{" "}
+            Our mission is to remove barriers to education, encourage intellectual exchange, and deliver transparent, responsible, and sustainable services that support learning, collaboration, and global academic growth.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
@@ -44,6 +45,9 @@ export default function About() {
             </span>
             <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
               Global Community
+            </span>
+            <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
+              Academic &amp; Public Discourse
             </span>
           </div>
         </div>
@@ -91,10 +95,10 @@ export default function About() {
           </div>
 
           <h2 className="mb-12 font-serif text-3xl font-semibold text-[#0F2A47]">
-            Built around three roles, one platform
+            Three roles, one platform, shared opportunities
           </h2>
 
-          <div className="grid gap-8 md:grid-cols-3 md:gap-0">
+          <div className="grid gap-8 md:grid-cols-2 md:gap-x-0 lg:grid-cols-4 lg:gap-0">
             <div className="md:pr-8">
               <span className="mb-4 block font-serif text-sm font-semibold text-[#C9962C]">
                 01
@@ -117,7 +121,7 @@ export default function About() {
               </p>
             </div>
 
-            <div className="border-t border-slate-300 pt-8 md:border-l md:border-t-0 md:px-8 md:pt-0">
+            <div className="border-t border-slate-300 pt-8 md:border-l md:border-t-0 md:pl-8 md:pt-0 lg:pr-8">
               <span className="mb-4 block font-serif text-sm font-semibold text-[#C9962C]">
                 02
               </span>
@@ -132,12 +136,12 @@ export default function About() {
 
               <p className="mt-3 text-sm leading-7 text-slate-600">
                 Lecturers manage and share academic materials, interact with
-                students in dedicated university and global academic platforms,
+                students in dedicated university, country, and global academic platforms,
                 and build collaborative teaching environments.
               </p>
             </div>
 
-            <div className="border-t border-slate-300 pt-8 md:border-l md:border-t-0 md:pl-8 md:pt-0">
+            <div className="border-t border-slate-300 pt-8 md:pr-8 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
               <span className="mb-4 block font-serif text-sm font-semibold text-[#C9962C]">
                 03
               </span>
@@ -158,6 +162,27 @@ export default function About() {
                 </span>{" "}
                 collaborate with us to help international students achieve their
                 educational and career goals.
+              </p>
+            </div>
+            <div className="border-t border-slate-300 pt-8 md:border-l md:pl-8 lg:border-t-0 lg:pt-0">
+              <span className="mb-4 block font-serif text-sm font-semibold text-[#C9962C]">
+                04
+              </span>
+
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50/80 text-2xl">
+                💬
+              </div>
+
+              <h3 className="text-lg font-bold text-[#0F2A47]">
+                Discussion Platform
+              </h3>
+
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                Students and lecturers can discuss current issues, exchange ideas,
+                and share perspectives on academic, economic, social, and political
+                matters through our University, Country, and Global Academic
+                Platforms, fostering intellectual exchange, critical thinking,
+                and constructive dialogue.
               </p>
             </div>
           </div>
@@ -225,9 +250,15 @@ export default function About() {
           </h2>
 
           <div className="flex flex-col gap-7 border-y border-slate-200 py-10 sm:flex-row sm:items-start">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[3px] border-[#F1DCA6] bg-[#0F2A47] font-serif text-2xl font-semibold text-[#F1DCA6]">
-              SL
-            </div>
+            <img
+              src="/images/founder.webp"
+              alt="Stanley Raphael Luvanda, Founder and CEO of ScholarsKnowledge"
+              width={112}
+              height={112}
+              loading="lazy"
+              decoding="async"
+              className="h-28 w-28 shrink-0 rounded-full border-[3px] border-[#F1DCA6] object-cover object-center"
+            />
 
             <div>
               <p className="text-lg font-bold text-[#0F2A47]">
