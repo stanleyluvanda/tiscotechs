@@ -616,29 +616,29 @@ const popularDestinations = [
                 <article
                   key={`featured-${s.id}`}
                   /*className="w-[24.25%] min-w-[310px] shrink-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"*/
-                  className="w-[24.25%] min-w-[310px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                  className="flex w-[24.25%] min-w-[310px] shrink-0 flex-col overflow-hidden rounded border border-slate-300/80 bg-white shadow-sm transition-colors hover:border-slate-400"
                 >
 
 
                   <div className="px-4 pt-3">
  <span
   className={[
-    "rounded-full px-2 py-1 text-[11px] font-semibold",
+    "inline-flex rounded-sm border px-2 py-1 text-[11px] font-semibold leading-none",
     isPremium
-      ? "bg-amber-50 text-amber-700"
-      : "bg-blue-50 text-blue-700",
+      ? "border-amber-200 bg-amber-50 text-amber-800"
+      : "border-blue-100 bg-blue-50 text-[#163A70]",
   ].join(" ")}
 >
   {isPremium ? "Sponsored" : "Featured"}
 </span>
   </div>
-                  <div className="p-4">
+                  <div className="min-h-[112px] px-4 py-4">
                   <div className="flex items-start gap-3">
                     {logo ? (
                       <img
                         src={logo}
                         alt={`${s.provider || "University"} logo`}
-                        className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                        className="h-14 w-14 shrink-0 rounded border border-slate-200 bg-white object-contain p-1"
                         loading="lazy"
                         decoding="async"
                         onError={(e) => {
@@ -646,7 +646,7 @@ const popularDestinations = [
                         }}
                       />
                     ) : (
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-blue-50 text-lg font-bold text-blue-700">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded border border-slate-200 bg-blue-50 text-lg font-bold text-blue-700">
                         SK
                       </div>
                       
@@ -669,7 +669,7 @@ const popularDestinations = [
                   </div>
 
                   {bannerImage && (
-  <div className="h-48 w-full border-y border-slate-200 bg-slate-100">
+  <div className="h-48 w-full shrink-0 border-y border-slate-200 bg-slate-100">
     <img
       src={bannerImage}
       alt={`${s.provider || "University"} banner`}
@@ -688,9 +688,9 @@ const popularDestinations = [
                       {fundingStr}
                     </div>
                   )}*/}
-                  <div className="p-4">
+                  <div className="mt-auto flex min-h-[64px] flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-slate-50/60 px-4 py-3">
   {fundingStr && (
-    <div className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+    <div className="inline-flex rounded-sm border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
       {fundingStr}
     </div>
   )}
@@ -700,7 +700,7 @@ const popularDestinations = [
                     onMouseEnter={() => prefetchDetail(s.id)}
                     onMouseDown={() => prefetchDetail(s.id)}
                     onClick={() => trackItem(s.id, "view")}
-                    className="mt-4 inline-flex text-sm font-semibold text-blue-700 hover:text-blue-900"
+                    className="inline-flex shrink-0 items-center rounded-sm text-sm font-semibold text-[#163A70] hover:text-blue-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
                   >
                     View details →
                   </Link>
@@ -718,7 +718,7 @@ const popularDestinations = [
                 {featuredItems.length > 0 && (
   <div
     className={[
-      "shrink-0 rounded-xl border-2 border-dashed border-blue-300 bg-gradient-to-br from-blue-50 to-white p-6",
+      "shrink-0 rounded border-2 border-dashed border-blue-300 bg-gradient-to-br from-blue-50 to-white p-6",
       featuredItems.length === 1
         ? "min-w-[520px] lg:min-w-[720px]"
         : featuredItems.length === 2
@@ -749,7 +749,7 @@ const popularDestinations = [
 
                   <Link
                     to="/partner-signup"
-                    className="mt-5 inline-flex w-fit rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+                    className="mt-5 inline-flex w-fit rounded bg-[#163A70] px-4 py-2 text-sm font-semibold text-white hover:bg-[#102C56] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
                   >
                     Become a Sponsor →
                   </Link>
@@ -763,12 +763,13 @@ const popularDestinations = [
         </section>
       )}
 
-      <div className="mt-4 rounded-xl border border-white/20 bg-white p-1.5 shadow-lg">
+      <div className="mx-3 mt-4 rounded border border-slate-300/80 bg-white p-2 shadow-sm sm:mx-0">
   {/*<div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(220px,1.4fr)_minmax(130px,0.8fr)_minmax(130px,0.8fr)_minmax(140px,0.9fr)_minmax(140px,0.9fr)_minmax(140px,0.9fr)_100px]">*/}
     <button
   type="button"
   onClick={() => setMobileFiltersOpen((v) => !v)}
-  className="flex w-full items-center justify-between rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white lg:hidden"
+  aria-expanded={mobileFiltersOpen}
+  className="flex w-full items-center justify-between rounded bg-[#163A70] px-4 py-3 text-sm font-semibold text-white hover:bg-[#102C56] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 lg:hidden"
 >
   <span>Search & Filter Opportunities</span>
   <span>{mobileFiltersOpen ? "▲" : "▼"}</span>
@@ -776,28 +777,30 @@ const popularDestinations = [
 
 <div
   className={[
-    "grid-cols-1 gap-2 lg:grid lg:grid-cols-[minmax(220px,1.4fr)_minmax(130px,0.8fr)_minmax(130px,0.8fr)_minmax(140px,0.9fr)_minmax(140px,0.9fr)_minmax(140px,0.9fr)_100px]",
+    "grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid lg:grid-cols-4 xl:grid-cols-[minmax(150px,1.55fr)_minmax(125px,0.9fr)_minmax(125px,0.9fr)_minmax(145px,1fr)_minmax(145px,1fr)_minmax(145px,1fr)_96px]",
     mobileFiltersOpen ? "mt-2 grid" : "hidden lg:grid",
   ].join(" ")}
 >
     <input
       value={q}
+      aria-label="Search funded graduate opportunities"
       onChange={(e) => {
         setQ(e.target.value);
         setPage(1);
       }}
       placeholder="Search university, program, country..."
-      className="w-full min-w-0 rounded-lg border border-slate-300 px-4 py-1.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      className="h-10 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm text-slate-700 placeholder:text-slate-400 outline-none transition-colors hover:border-slate-400 focus:border-[#163A70] focus:ring-2 focus:ring-blue-100 lg:col-span-2 xl:col-span-1"
     />
 
     <select
       value={continent}
+      aria-label="Filter by continent"
       onChange={(e) => {
         setContinent(e.target.value);
         setCountry("All");
         setPage(1);
       }}
-      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      className="h-10 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none transition-colors hover:border-slate-400 focus:border-[#163A70] focus:ring-2 focus:ring-blue-100"
     >
       {["All", ...CONTINENT_NAMES].map((c) => (
         <option key={c} value={c}>
@@ -808,11 +811,12 @@ const popularDestinations = [
 
     <select
       value={country}
+      aria-label="Filter by country"
       onChange={(e) => {
         setCountry(e.target.value);
         setPage(1);
       }}
-      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      className="h-10 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none transition-colors hover:border-slate-400 focus:border-[#163A70] focus:ring-2 focus:ring-blue-100"
     >
       {countryOptions.map((c) => (
         <option key={c} value={c}>
@@ -821,19 +825,21 @@ const popularDestinations = [
       ))}
     </select>
 
-    <div className="relative" data-level-popover>
+    <div className="relative min-w-0" data-level-popover>
       <button
         type="button"
         onClick={() => setLevelOpen((o) => !o)}
-        className="flex w-full items-center justify-between rounded-lg border border-slate-300 px-3 py-1.5 text-left text-sm outline-none hover:bg-slate-50"
+        aria-expanded={levelOpen}
+        aria-haspopup="menu"
+        className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded border border-slate-300 bg-white px-3 text-left text-sm text-slate-700 outline-none transition-colors hover:border-slate-400 hover:bg-slate-50 focus:border-[#163A70] focus:ring-2 focus:ring-blue-100"
       >
-        <span>{levels.length ? `Study Level (${levels.length})` : "All Study Levels"}</span>
-        <span className="text-slate-500">▾</span>
+        <span className="min-w-0 truncate">{levels.length ? `Study Level (${levels.length})` : "All Study Levels"}</span>
+        <span className="shrink-0 text-slate-500">▾</span>
       </button>
 
       {levelOpen && (
         <div
-          className="absolute z-30 mt-1 w-full sm:w-64 rounded-lg border border-slate-200 bg-white shadow"
+          className="absolute z-30 mt-1 w-full rounded border border-slate-300 bg-white shadow-md sm:w-64"
           role="menu"
           data-level-popover
         >
@@ -843,7 +849,7 @@ const popularDestinations = [
               return (
                 <label
                   key={opt}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-slate-50"
+                  className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 hover:bg-slate-50"
                 >
                   <input
                     type="checkbox"
@@ -868,7 +874,7 @@ const popularDestinations = [
             <button
               type="button"
               onClick={() => setLevelOpen(false)}
-              className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50"
+              className="rounded-sm border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
             >
               Done
             </button>
@@ -879,11 +885,12 @@ const popularDestinations = [
 
     <select
       value={funding}
+      aria-label="Filter by funding type"
       onChange={(e) => {
         setFunding(e.target.value);
         setPage(1);
       }}
-      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      className="h-10 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none transition-colors hover:border-slate-400 focus:border-[#163A70] focus:ring-2 focus:ring-blue-100"
     >
       {fundingOptions.map((f) => (
         <option key={f} value={f}>
@@ -894,11 +901,12 @@ const popularDestinations = [
 
     <select
       value={sort}
+      aria-label="Sort funded graduate opportunities"
       onChange={(e) => {
         setSort(e.target.value);
         setPage(1);
       }}
-      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      className="h-10 w-full min-w-0 rounded border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none transition-colors hover:border-slate-400 focus:border-[#163A70] focus:ring-2 focus:ring-blue-100"
     >
       <option value="newest">Sort by Newest</option>
       <option value="deadlineAsc">Deadline (soonest)</option>
@@ -909,7 +917,7 @@ const popularDestinations = [
     <button
       type="button"
       onClick={resetFilters}
-      className="rounded-lg bg-blue-700 px-5 py-1.5 text-sm font-semibold text-white hover:bg-blue-800"
+      className="h-10 w-full rounded border border-[#163A70] bg-[#163A70] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#102C56] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
     >
       Reset
     </button>
