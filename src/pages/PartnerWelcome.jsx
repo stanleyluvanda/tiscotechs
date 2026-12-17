@@ -1322,34 +1322,46 @@ if (!user) {
             </aside>
 
             <main className="col-span-12 md:col-span-1">
-              <div className="rounded-2xl bg-white shadow-sm border border-slate-200 flex flex-col h-full">
+              {/*<div className="rounded-lg bg-white shadow-sm border border-slate-200 flex flex-col h-full">*/}
+                <div
+  className="rounded-lg bg-white shadow-sm border border-slate-200 flex flex-col h-full"
+  style={{
+    fontFamily: "Arial, Helvetica, sans-serif",
+    letterSpacing: "normal",
+    wordSpacing: "normal",
+  }}
+>
                 <div className="px-4 lg:px-5 py-3 border-b border-slate-200 flex items-center justify-center">
                   {/*</div><div className="flex items-center gap-2 flex-wrap justify-center">*/}
                     <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                     <Link
                       to="/partner/submit-scholarship"
-                      className="inline-flex items-center rounded-full bg-green-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-green-700"
+                      /*className="inline-flex items-center rounded-full bg-green-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-green-700"*/
+                      className="inline-flex items-center rounded-lg bg-green-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-green-700"
                     >
                       Post Scholarship
                     </Link>
 
                     <Link
                       to="/partner/submit-scholarship"
-                      className="inline-flex items-center rounded-full bg-violet-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-violet-700"
+                      /*className="inline-flex items-center rounded-full bg-violet-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-violet-700"*/
+                      className="inline-flex items-center rounded-lg bg-violet-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-violet-700"
                     >
                       Post Fellowship
                     </Link>
 
                     <Link
                       to="/partner/submit-funded-graduate-admission"
-                      className="inline-flex items-center rounded-full bg-indigo-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700"
+                      /*className="inline-flex items-center rounded-full bg-indigo-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700"*/
+                      className="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700"
                     >
                       Post Funded Admission
                     </Link>
 
                     <Link
                         to="/partner/submit-international-student-news"
-                         className="inline-flex items-center rounded-full bg-blue-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-blue-700"
+                         /*className="inline-flex items-center rounded-full bg-blue-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-blue-700"*/
+                         className="inline-flex items-center rounded-lg bg-blue-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-blue-700"
                          >
                           Post Student News
                       </Link>
@@ -1408,7 +1420,7 @@ if (!user) {
                               />
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-3">
-                                  <h3 className="truncate text-sm font-semibold text-slate-900">
+                                  <h3 className="truncate text-[15px] font-semibold text-slate-900">
                                     {sch.title}
                                   </h3>
                                   <div className="shrink-0 flex items-center gap-3 text-xs text-slate-500">
@@ -1435,7 +1447,7 @@ if (!user) {
                                 </div>
 
                                 {sch.description && (
-                                  <p className="mt-1 text-xs text-slate-600 line-clamp-2">
+                                  <p className="mt-1 text-[14px] font-normal leading-[1.6] text-[#1e293b] text-left line-clamp-2">
                                     {truncate(sch.description, 180)}
                                   </p>
                                 )}
