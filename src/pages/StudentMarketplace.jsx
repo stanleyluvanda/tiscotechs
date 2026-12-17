@@ -928,6 +928,387 @@ function saveSeenCommentsForUser(userId, set) {
   localStorage.setItem(`${SEEN_COMMENTS_KEY_PREFIX}${userId}`, JSON.stringify(arr));
 }
 
+/* ============ Cursor-controlled product photo magnifier ============ */
+function getMarketplacePhotoZoom(stageWidth, stageHeight, naturalWidth, naturalHeight, pointerX, pointerY) {
+  if (![stageWidth, stageHeight, naturalWidth, naturalHeight].every((value) => Number.isFinite(value) && value > 0)) {
+    return null;
+  }
+
+  // Match object-contain exactly, including portrait images and letterboxing.
+  const fit = Math.min(stageWidth / naturalWidth, stageHeight / naturalHeight);
+  const width = naturalWidth * fit;
+  const height = naturalHeight * fit;
+  const left = (stageWidth - width) / 2;
+  const top = (stageHeight - height) / 2;
+
+  if (pointerX < left || pointerX > left + width || pointerY < top || pointerY > top + height) {
+    return null;
+  }
+
+  const factor = 2.5;
+  const gutter = 12;
+  const leftRoom = left - gutter;
+  const rightRoom = stageWidth - left - width - gutter;
+  const side = rightRoom >= leftRoom - 1 ? "right" : "left";
+  const sideRoom = side === "right" ? rightRoom : leftRoom;
+  const sideWidth = Math.min(380, sideRoom, width * factor);
+  const sideHeight = Math.min(stageHeight, sideWidth * 1.15, height * factor);
+  const separate = sideWidth >= 220 && sideHeight >= 180;
+
+  // Use otherwise-empty gallery space for a separate preview when available.
+  // Wide photos fall back to a clipped, in-place magnifier.
+  const preview = separate
+    ? {
+        left: side === "right" ? left + width + gutter : left - gutter - sideWidth,
+        top: (stageHeight - sideHeight) / 2,
+        width: sideWidth,
+        height: sideHeight,
+      }
+    : { left, top, width, height };
+
+  const zoomWidth = width * factor;
+  const zoomHeight = height * factor;
+  const clamp = (value, max) => Math.max(0, Math.min(value, max));
+  const cropX = clamp((pointerX - left) * factor - preview.width / 2, zoomWidth - preview.width);
+  const cropY = clamp((pointerY - top) * factor - preview.height / 2, zoomHeight - preview.height);
+
+  return {
+    separate,
+    preview,
+    zoomWidth,
+    zoomHeight,
+    cropX,
+    cropY,
+    lens: {
+      left: left + cropX / factor,
+      top: top + cropY / factor,
+      width: preview.width / factor,
+      height: preview.height / factor,
+    },
+  };
+}
+
+function MarketplaceZoomPhoto({ att }) {
+  const url = useAttachmentUrl(att, true);
+  const stageRef = useRef(null);
+  const imageRef = useRef(null);
+  const [zoom, setZoom] = useState(null);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setZoom(null));
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    setZoom(null);
+  }, [url]);
+
+  const moveZoom = (event) => {
+    // Touch users retain the normal, fully visible image and scrolling.
+    if (event.pointerType !== "mouse") return;
+    const stage = stageRef.current;
+    const image = imageRef.current;
+    if (!stage || !image || !image.complete || !image.naturalWidth || !image.naturalHeight) {
+      setZoom(null);
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    setZoom(getMarketplacePhotoZoom(
+      rect.width,
+      rect.height,
+      image.naturalWidth,
+      image.naturalHeight,
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+    ));
+  };
+
+  return (
+    <div
+      ref={stageRef}
+      className={`relative h-full w-full min-h-0 min-w-0 overflow-hidden ${zoom ? "cursor-zoom-in" : ""}`}
+      onPointerEnter={moveZoom}
+      onPointerMove={moveZoom}
+      onPointerLeave={() => setZoom(null)}
+      onPointerCancel={() => setZoom(null)}
+    >
+      {url && (
+        <img
+          ref={imageRef}
+          src={url}
+          alt={att?.name || "image"}
+          className="absolute inset-0 h-full w-full select-none object-contain"
+          draggable={false}
+          onLoad={() => setZoom(null)}
+          onError={() => setZoom(null)}
+        />
+      )}
+
+      {url && zoom?.separate && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute z-[1] bg-cyan-200/15 ring-2 ring-inset ring-cyan-300/90"
+          style={zoom.lens}
+        />
+      )}
+
+      {url && zoom && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute z-[2] overflow-hidden bg-[#101d30] ${zoom.separate ? "rounded-lg shadow-xl ring-1 ring-white/20" : ""}`}
+          style={zoom.preview}
+        >
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            className="absolute max-w-none select-none"
+            style={{
+              width: zoom.zoomWidth,
+              height: zoom.zoomHeight,
+              left: -zoom.cropX,
+              top: -zoom.cropY,
+              maxWidth: "none",
+              maxHeight: "none",
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============ Expanded marketplace photo viewer ============ */
+function MarketplacePhotoViewer({
+  images,
+  index,
+  details,
+  item,
+  onClose,
+  onStep,
+  onSelect,
+  onLike,
+  onSave,
+  onReport,
+  onViewSeller,
+  viewingSeller,
+}) {
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+  const { seller, bodyText, hasPrice, priceNum, currencyLabel, mobile, whatsapp, locationText } = details;
+  const condition = getConditionMeta(item.condition);
+  const hasMultiple = images.length > 1;
+
+  // A single native modal keeps the background inactive and handles focus.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus({ preventScroll: true });
+
+    return () => {
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected && typeof previousFocus.focus === "function") {
+        previousFocus.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  const navigationClass = "absolute top-1/2 -translate-y-1/2 z-10 flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 bg-slate-900/85 text-3xl leading-none text-white shadow-lg transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-cyan-300";
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="Marketplace listing photos and details"
+      className="fixed inset-0 m-auto h-[100dvh] max-h-none w-full max-w-none overflow-hidden border-0 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/80 md:h-[92dvh] md:w-[96vw] md:max-w-[1440px] md:rounded-2xl"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (!hasMultiple || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          onStep(event.key === "ArrowLeft" ? -1 : 1);
+        }
+      }}
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold tracking-wide text-[#256b85]">Student Marketplace</div>
+            <div className="truncate text-base font-semibold text-[#183b66] sm:text-lg">{item.title || "Listing photos"}</div>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close photo viewer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#256b85]"
+          >
+            <span aria-hidden="true" className="text-lg leading-none">×</span>
+            Close
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:grid md:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] md:overflow-hidden">
+          {/* Gallery: only images belonging to the selected listing. */}
+          <section aria-label="Listing photos" className="flex min-w-0 flex-col bg-[#101d30] text-white md:min-h-0">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5 text-sm sm:px-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="font-medium text-slate-200">Photos</span>
+                <span className="hidden text-xs text-slate-400 [@media(hover:hover)_and_(pointer:fine)]:inline">
+                  Hover over the photo to zoom
+                </span>
+              </div>
+              <span aria-live="polite" className="rounded-md bg-white/10 px-2.5 py-1 tabular-nums">{index + 1} / {images.length}</span>
+            </div>
+
+            <div className="relative flex h-[48dvh] min-h-[220px] min-w-0 items-center justify-center overflow-hidden px-3 py-3 sm:px-12 md:h-auto md:min-h-0 md:flex-1">
+              <MarketplaceZoomPhoto
+                key={`${images[index]?.id || "photo"}-${index}`}
+                att={images[index]}
+              />
+              {hasMultiple && (
+                <>
+                  <button type="button" onClick={() => onStep(-1)} aria-label="Previous photo" className={`${navigationClass} left-2 sm:left-4`}>‹</button>
+                  <button type="button" onClick={() => onStep(1)} aria-label="Next photo" className={`${navigationClass} right-2 sm:right-4`}>›</button>
+                </>
+              )}
+            </div>
+
+            {hasMultiple && (
+              <div className="shrink-0 border-t border-white/10 px-4 py-3">
+                <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 sm:justify-start">
+                  {images.map((photo, photoIndex) => (
+                    <button
+                      key={`${photo?.id || "thumb"}-${photoIndex}`}
+                      type="button"
+                      onClick={() => onSelect(photoIndex)}
+                      aria-label={`View photo ${photoIndex + 1}`}
+                      aria-current={photoIndex === index ? "true" : undefined}
+                      className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-slate-800 transition sm:h-20 sm:w-24 ${photoIndex === index ? "border-cyan-300 opacity-100" : "border-transparent opacity-70 hover:opacity-100"} focus-visible:ring-2 focus-visible:ring-cyan-300`}
+                    >
+                      <AttachmentImage
+                        att={photo?.thumbUrl || photo?.thumb ? { ...photo, url: photo.thumbUrl || photo.thumb } : photo}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Details: reuse the listing card's already-resolved data. */}
+          <aside className="min-w-0 bg-white md:min-h-0 md:overflow-y-auto md:overscroll-contain" aria-label="Listing details">
+            <div className="space-y-5 p-5 sm:p-6">
+              <div>
+                {(item.mainCategory || item.subCategory) && (
+                  <p className="mb-2 break-words text-xs font-semibold text-[#256b85]">
+                    {[item.mainCategory, item.subCategory].filter(Boolean).join(" / ")}
+                  </p>
+                )}
+                <h2 className="break-words text-2xl font-bold leading-tight text-[#183b66]">{item.title || "Listing"}</h2>
+                {hasPrice && (
+                  <div className="mt-3 break-words text-3xl font-bold tracking-tight text-slate-900">
+                    {currencyLabel}{priceNum.toFixed(2)}
+                  </div>
+                )}
+                {(condition.text || item.listingLabel) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {condition.text && (
+                      <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold" style={condition.style}>{condition.text}</span>
+                    )}
+                    {item.listingLabel && (
+                      <span className="rounded-md border border-teal-100 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">{item.listingLabel}</span>
+                    )}
+                  </div>
+                )}
+                {locationText && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationText)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-4 flex items-start gap-2 text-sm text-slate-600 hover:text-[#256b85] hover:underline"
+                  >
+                    <LocationPinIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#256b85]" />
+                    <span className="break-words min-w-0">{locationText}</span>
+                  </a>
+                )}
+              </div>
+
+              <div className="border-t border-slate-200 pt-5">
+                <h3 className="mb-2 text-sm font-bold text-slate-900">Description</h3>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 [overflow-wrap:anywhere]">{bodyText || "No description provided."}</p>
+              </div>
+
+              <div className="border-t border-slate-200 pt-5">
+                <h3 className="mb-3 text-sm font-bold text-slate-900">Seller information</h3>
+                <div className="flex items-center gap-3">
+                  <div className="shrink-0"><Avatar url={seller.photoUrl} name={seller.name} size="lg" /></div>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-slate-900">{seller.name}</p>
+                    {seller.program && <p className="break-words text-xs text-slate-600">{seller.program}</p>}
+                    {item.createdAt && <p className="mt-1 text-xs text-slate-500">Listed {new Date(item.createdAt).toLocaleString()}</p>}
+                  </div>
+                </div>
+
+                {(whatsapp || mobile) && (
+                  <div className="mt-4 space-y-2">
+                    {whatsapp && (
+                      <a href={`https://wa.me/${whatsapp.replace(/[^\d]/g, "")}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg bg-emerald-700 px-3 py-3 text-white hover:bg-emerald-800">
+                        <WhatsAppIcon className="h-5 w-5 shrink-0" />
+                        <span className="min-w-0 break-words text-sm"><span className="block font-semibold">WhatsApp</span><span className="block text-xs text-emerald-100">{whatsapp}</span></span>
+                      </a>
+                    )}
+                    {mobile && (
+                      <a href={`tel:${mobile}`} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 text-[#183b66] hover:bg-slate-50">
+                        <span aria-hidden="true" className="shrink-0 text-lg">☎</span>
+                        <span className="min-w-0 break-words text-sm"><span className="block font-semibold">Call seller</span><span className="block text-xs text-slate-600">{mobile}</span></span>
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {onViewSeller && (
+                  <button type="button" onClick={onViewSeller} className="mt-3 w-full rounded-lg border border-[#256b85]/30 bg-[#edf5f7] px-3 py-2.5 text-sm font-semibold text-[#183b66] hover:bg-[#e0eef2]">
+                    {viewingSeller ? "Back to all listings" : "View all listings of this seller"}
+                  </button>
+                )}
+              </div>
+
+              <div className="border-t border-slate-200 pt-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={onLike} aria-pressed={Boolean(item._liked)} className="rounded-lg border border-slate-200 px-2 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    👍 {item._liked ? "Liked" : "Like"} {item.likes > 0 && <span className="text-slate-500">({item.likes})</span>}
+                  </button>
+                  <button type="button" onClick={onSave} aria-pressed={Boolean(item.saved)} className="rounded-lg border border-slate-200 px-2 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    {item.saved ? "★ Saved" : "☆ Save"}
+                  </button>
+                </div>
+                <button type="button" onClick={onReport} className="mt-3 text-sm text-slate-600 hover:text-red-700 hover:underline">
+                  🚩 Report misconduct
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 /* ============ Page ============ */
 export default function StudentMarketplace() {
   const navigate = useNavigate();
@@ -2089,14 +2470,30 @@ const filtered =
     open: false,
     items: [],
     index: 0,
+    details: null,
   });
-  const openLightbox = (items = [], index = 0) => setLightbox({ open: true, items, index });
-  const closeLightbox = () => setLightbox((l) => ({ ...l, open: false }));
+  const openLightbox = (images, index, details) => {
+    if (!Array.isArray(images) || !images.length || !images[index]) return;
+    setLightbox({ open: true, items: images, index, details });
+  };
+  const closeLightbox = () => setLightbox({ open: false, items: [], index: 0, details: null });
   const step = (dir) =>
-    setLightbox((l) => ({
+    setLightbox((l) => l.items.length ? {
       ...l,
       index: (l.index + dir + l.items.length) % l.items.length,
-    }));
+    } : l);
+  const selectLightboxPhoto = (index) =>
+    setLightbox((l) => l.items[index] ? { ...l, index } : l);
+  const selectedPhotoListing = lightbox.open
+    ? visibleItems.find((item) => item.id === lightbox.details?.listingId)
+    : null;
+
+  // Close the viewer if its listing is no longer available to this page.
+  useEffect(() => {
+    if (lightbox.open && !selectedPhotoListing) {
+      setLightbox({ open: false, items: [], index: 0, details: null });
+    }
+  }, [lightbox.open, selectedPhotoListing]);
 
   /* ---------- UI ---------- */
   const currentSubcats = CATEGORY_MAP[catFilter] || [];
@@ -3231,62 +3628,25 @@ const filtered =
 
                   {item.images?.length > 0 && (
                     <div className="mt-3">
-                      <ImageGrid images={item.images} onOpen={(idx) => openLightbox(item.images, idx)} max={4} tileClass="h-44" />
+                      <ImageGrid
+                        images={item.images}
+                        onOpen={(idx) => openLightbox(item.images, idx, {
+                          listingId: item.id,
+                          seller,
+                          bodyText,
+                          hasPrice,
+                          priceNum,
+                          currencyLabel,
+                          mobile,
+                          whatsapp,
+                          locationText,
+                        })}
+                        max={4}
+                        tileClass="h-44"
+                      />
                     </div>
                   )}
 
-                  {lightbox.open && (
-                    <div
-                      className="fixed inset-0 z-[9999] bg-black/70 flex items-start justify-center pt-[140px] pb-6 px-4"
-                      onClick={closeLightbox}
-                    >
-                      <div className="relative max-w-5xl w-full" onClick={stop} onMouseDown={stop}>
-                        <AttachmentImage
-                          key={lightbox.items[lightbox.index]?.id || lightbox.index}
-                          att={lightbox.items[lightbox.index]}
-                          enlarge
-                          className="w-full max-h-[calc(100vh-180px)] object-contain rounded"
-                        />
-                        <button
-                          type="button"
-                          className="absolute -top-3 -right-3 bg-white rounded-full px-2 py-1 text-sm shadow z-10"
-                          onClick={(e) => {
-                            stop(e);
-                            closeLightbox();
-                          }}
-                          aria-label="Close"
-                        >
-                          ✕
-                        </button>
-                        {lightbox.items.length > 1 && (
-                          <>
-                            <button
-                              type="button"
-                              className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/90 rounded-full px-3 py-2 text-xl shadow z-10"
-                              onClick={(e) => {
-                                stop(e);
-                                step(-1);
-                              }}
-                              aria-label="Previous"
-                            >
-                              ‹
-                            </button>
-                            <button
-                              type="button"
-                              className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/90 rounded-full px-3 py-2 text-xl shadow z-10"
-                              onClick={(e) => {
-                                stop(e);
-                                step(1);
-                              }}
-                              aria-label="Next"
-                            >
-                              ›
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )}
 
                  
 {/*<div className="mt-3 flex items-center gap-6 text-sm text-slate-600">*/}
@@ -3680,6 +4040,36 @@ const filtered =
     </div>
   </div>
 )}
+      {lightbox.open && selectedPhotoListing && lightbox.items.length > 0 && (
+        <MarketplacePhotoViewer
+          images={lightbox.items}
+          index={lightbox.index}
+          details={lightbox.details}
+          item={selectedPhotoListing}
+          onClose={closeLightbox}
+          onStep={step}
+          onSelect={selectLightboxPhoto}
+          onLike={() => toggleLike(selectedPhotoListing.id)}
+          onSave={() => toggleSave(selectedPhotoListing.id)}
+          onReport={() => {
+            const targetId = String(selectedPhotoListing?.id || selectedPhotoListing?.itemId || selectedPhotoListing?.pk || "").trim();
+            return onReport({ itemType: "marketplace_item", itemId: targetId, postId: targetId });
+          }}
+          viewingSeller={String(sellerOnlyId || "") === String(lightbox.details.seller?.id || "")}
+          onViewSeller={lightbox.details.seller?.id ? () => {
+            const sid = String(lightbox.details.seller.id).trim();
+            if (!sid) return;
+            closeLightbox();
+            if (String(sellerOnlyId || "") === sid) {
+              setSellerFilter(null);
+            } else {
+              setShowMine(false);
+              setSellerFilter(sid);
+            }
+            requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+          } : undefined}
+        />
+      )}
 </div>
   );
 }
