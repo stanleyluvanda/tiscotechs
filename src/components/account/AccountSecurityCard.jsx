@@ -1,5 +1,6 @@
 // src/components/account/AccountSecurityCard.jsx
 import { useState } from "react";
+import AccountDeletionControl from "./AccountDeletionControl.jsx";
 import { apiChangeEmail, apiChangePassword } from "../../lib/api";
 
 /* ---------- Env ---------- */
@@ -499,6 +500,8 @@ export default function AccountSecurityCard({ user }) {
           Change email
         </button>
       </div>
+
+      <AccountDeletionControl user={user} stored={stored} />
 
       {showEmail && (
         <EmailModal
