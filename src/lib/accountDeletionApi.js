@@ -4,76 +4,35 @@ import { ScholarsAuthSession } from "./scholarsAuthSession";
 const API_BASE =
   "https://287gaj3pt3.execute-api.us-east-1.amazonaws.com/default";
 
-export async function verifyDeletionSession(account) {
+async function currentSession() {
   if (!(await ScholarsAuthSession.doesSessionExist())) {
-    throw new Error("Please sign in again before deleting your account.");
+    throw new Error("Please sign in again.");
   }
 
   const payload = await Session.getAccessTokenPayloadSecurely();
   const userId = await ScholarsAuthSession.getUserId();
-
   const role = String(payload.role || "").toLowerCase();
 
   if (!["student", "lecturer"].includes(role)) {
     throw new Error("Account deletion is unavailable for this account type.");
   }
 
-  const email = String(account?.email || "").trim().toLowerCase();
-
-  if (!email || email === "admin@scholarsknowledge.com") {
-    throw new Error("The account identity could not be confirmed.");
-  }
-
-  const expectedIds = [
-    account.id,
-    account.uid,
-    account.supertokensUserId,
-    account.registeredUserId,
-    account.sessionUserId
-  ].filter(value => typeof value === "string" && value);
-
-  if (!expectedIds.includes(userId)) {
-    throw new Error(
-      "Your dashboard identity does not match your active session. " +
-      "Please sign out and sign in again, or contact support."
-    );
-  }
-
-  if (
-    account.role &&
-    String(account.role).toLowerCase() !== role
-  ) {
-    throw new Error("Your account role does not match your active session.");
-  }
-
-  const provider = payload.authProvider === "supertokens-google"
-    ? "google"
-    : "emailpassword";
-
   return {
     userId,
     role,
-    provider
+    provider: payload.authProvider === "supertokens-google"
+      ? "google"
+      : "emailpassword"
   };
 }
 
-export async function requestAccountDeletion(account, expectedSession) {
-  const session = await verifyDeletionSession(account);
-
-  if (
-    session.userId !== expectedSession.userId ||
-    session.provider !== expectedSession.provider ||
-    session.role !== expectedSession.role
-  ) {
-    throw new Error(
-      "Your session has changed. Cancel and sign in again."
-    );
-  }
-
+async function sendRequest(session, body, expectedStatus) {
   const token = await ScholarsAuthSession.getAccessToken();
 
-  if (!token ||
-      await ScholarsAuthSession.getUserId() !== session.userId) {
+  if (
+    !token ||
+    await ScholarsAuthSession.getUserId() !== session.userId
+  ) {
     throw new Error("Your session has expired or changed.");
   }
 
@@ -81,8 +40,6 @@ export async function requestAccountDeletion(account, expectedSession) {
     ? "/api/auth-st-google-test/account-deletion"
     : "/api/auth-st-prod/account-deletion";
 
-  // Submit once with the selected session's bearer token.
-  // Do not automatically retry this irreversible operation.
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
 
@@ -99,59 +56,120 @@ export async function requestAccountDeletion(account, expectedSession) {
       try {
         data = JSON.parse(xhr.responseText);
       } catch {
-        reject(new Error(
-          "The request result could not be confirmed. Please contact support."
-        ));
+        reject(new Error("The request result could not be confirmed."));
         return;
       }
 
-      if (
-        xhr.status === 202 &&
-        data.ok === true &&
-        data.accepted === true &&
-        typeof data.requestId === "string" &&
-        data.requestId
-      ) {
+      if (xhr.status === expectedStatus && data.ok === true) {
         resolve(data);
         return;
       }
 
-      if (data.error === "DELETION_REQUEST_ALREADY_EXISTS") {
-        reject(new Error(
-          "A deletion request already exists for this account. Please contact support."
-        ));
-        return;
-      }
-
-      if (xhr.status === 401 || xhr.status === 403) {
-        reject(new Error(
-          "Your account could not be authorized. Please sign in again."
-        ));
-        return;
-      }
-
-      if (xhr.status === 503) {
-        reject(new Error(
-          "Account deletion is temporarily unavailable."
-        ));
-        return;
-      }
+      const messages = {
+        ACCOUNT_DELETION_NOT_ENABLED:
+          "Account deletion is temporarily unavailable.",
+        ACCOUNT_DELETION_NOT_AVAILABLE:
+          "Account deletion is not currently available for this account.",
+        ACCOUNT_IDENTITY_CHANGED:
+          "Your account identity changed. Please sign in again.",
+        ACCOUNT_DELETION_PENDING:
+          "An account deletion operation is already pending.",
+        DELETION_REQUEST_ALREADY_EXISTS:
+          "A deletion request already exists. Please contact support.",
+        SESSION_EXPIRED:
+          "Your session expired. Please sign in again."
+      };
 
       reject(new Error(
-        "The deletion request could not be confirmed. Please contact support."
+        messages[data.error] ||
+        (
+          xhr.status === 401 || xhr.status === 403
+            ? "Your account could not be authorized."
+            : "The request could not be confirmed. Please contact support."
+        )
       ));
     };
 
     const uncertain = () => reject(new Error(
-      "The request result could not be confirmed. Do not submit again until you contact support."
+      "The request result could not be confirmed. Please contact support before trying again."
     ));
 
     xhr.onerror = uncertain;
     xhr.ontimeout = uncertain;
     xhr.onabort = uncertain;
 
-    xhr.send(JSON.stringify({
-      confirmation: "DELETE_MY_ACCOUNT"
-    }));
+    xhr.send(JSON.stringify(body));
   });
+}
+
+export async function previewAccountDeletion(displayed) {
+  const session = await currentSession();
+
+  const result = await sendRequest(session, {
+    confirmation: "PREVIEW_MY_ACCOUNT"
+  }, 200);
+
+  const account = result.account;
+
+  const displayedEmail =
+    String(displayed?.email || "").trim().toLowerCase();
+
+  const displayedIds = [
+    displayed?.id,
+    displayed?.uid,
+    displayed?.supertokensUserId,
+    displayed?.registeredUserId,
+    displayed?.sessionUserId
+  ].filter(value => typeof value === "string" && value);
+
+  if (
+    !account ||
+    typeof account.registeredId !== "string" ||
+    !account.registeredId ||
+    account.sessionUserId !== session.userId ||
+    account.email !== displayedEmail ||
+    account.role !== session.role ||
+    account.provider !== session.provider ||
+    !displayedIds.some(
+      id => id === account.registeredId ||
+            id === account.sessionUserId
+    )
+  ) {
+    throw new Error(
+      "Your dashboard does not match the verified account. Please sign in again."
+    );
+  }
+
+  return { account, session };
+}
+
+export async function requestAccountDeletion(account, expectedSession) {
+  const session = await currentSession();
+
+  if (
+    session.userId !== expectedSession.userId ||
+    session.role !== expectedSession.role ||
+    session.provider !== expectedSession.provider ||
+    account.sessionUserId !== session.userId
+  ) {
+    throw new Error("Your session has changed. Please sign in again.");
+  }
+
+  const result = await sendRequest(session, {
+    confirmation: "DELETE_MY_ACCOUNT",
+    expectedRegisteredId: account.registeredId,
+    expectedSessionUserId: account.sessionUserId
+  }, 202);
+
+  if (
+    result.accepted !== true ||
+    typeof result.requestId !== "string" ||
+    !result.requestId
+  ) {
+    throw new Error(
+      "The request result could not be confirmed. Please contact support."
+    );
+  }
+
+  return result;
 }

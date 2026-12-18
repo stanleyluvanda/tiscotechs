@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 
 import {
-  verifyDeletionSession,
+  previewAccountDeletion,
   requestAccountDeletion
 } from "../../lib/accountDeletionApi";
 
@@ -25,12 +25,13 @@ export default function AccountDeletionControl({ user, stored }) {
   if (!ENABLED) return null;
 
   async function openDialog() {
-    setError("");
-    setConfirmation("");
-    setSession(null);
     setOpen(true);
 
     if (submitted || attempted) return;
+
+    setError("");
+    setConfirmation("");
+    setSession(null);
 
     setBusy(true);
 
@@ -48,10 +49,10 @@ export default function AccountDeletionControl({ user, stored }) {
         );
       }
 
-      const verified = await verifyDeletionSession(displayed);
+      const verified = await previewAccountDeletion(displayed);
 
-      setAccount(displayed);
-      setSession(verified);
+      setAccount(verified.account);
+      setSession(verified.session);
     } catch (err) {
       setError(err.message);
     } finally {
