@@ -1,3 +1,4 @@
+import { useAccountDeletionSignOut } from "../components/account/AccountDeletionCompletion.jsx";
 import { shouldUseOwnedProfileMedia, uploadAndClaimProfileMedia } from "../lib/profileMediaApi";
 // src/pages/StudentDashboard.jsx
 //import { useEffect, useMemo, useRef, useState } from "react";
@@ -3795,6 +3796,8 @@ const handleStudentSignOut = async () => {
     navigate("/login?role=student");
   }
 };
+
+useAccountDeletionSignOut("student", handleStudentSignOut);
 
 const resetIdleTimer = () => {
   if (idleTimerRef.current) clearTimeout(idleTimerRef.current);

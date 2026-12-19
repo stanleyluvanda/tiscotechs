@@ -1,3 +1,4 @@
+import { beginAccountDeletionCompletion } from "./AccountDeletionCompletion.jsx";
 import { useRef, useState } from "react";
 
 import {
@@ -80,6 +81,12 @@ export default function AccountDeletionControl({ user, stored }) {
       const result = await requestAccountDeletion(account, session);
       setSubmitted(result.requestId);
       setConfirmation("");
+
+      if (beginAccountDeletionCompletion(
+        account, session, result
+      )) {
+        setOpen(false);
+      }
     } catch (err) {
       setError(err.message);
     } finally {

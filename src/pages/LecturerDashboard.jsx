@@ -1,3 +1,4 @@
+import { useAccountDeletionSignOut } from "../components/account/AccountDeletionCompletion.jsx";
 import { shouldUseOwnedProfileMedia, uploadAndClaimProfileMedia } from "../lib/profileMediaApi";
 // src/pages/LecturerDashboard.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -1157,6 +1158,8 @@ export default function LecturerDashboard() {
     await logoutEverywhereClientOnly();
     navigate("/login?role=lecturer");
   };
+
+  useAccountDeletionSignOut("lecturer", handleLecturerSignOut);
   const [me, setMe] = useState(null);
 
 
