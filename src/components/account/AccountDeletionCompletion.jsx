@@ -151,7 +151,7 @@ async function checkStatus(receipt) {
   }
 }
 
-async function signOutDeletedAccount(receipt) {
+async function signOutDeletedAccount(receipt, confirmed = false) {
   const allowedIds = new Set([
     receipt.registeredId,
     receipt.sessionUserId
@@ -225,6 +225,75 @@ async function signOutDeletedAccount(receipt) {
     return "signedOut";
   }
 
+  // The backend has confirmed permanent deletion and the
+  // dashboard has already redirected to the login page.
+  // Its sign-out callback may no longer be mounted.
+  if (
+    confirmed &&
+    ["/login", "/login/"].includes(window.location.pathname)
+  ) {
+    // Clear any remaining SDK session for this exact identity.
+    if (sessionId && allowedIds.has(sessionId)) {
+      try {
+        await ScholarsAuthSession.signOut();
+      } catch {
+        // The backend has already revoked the deleted identity.
+      }
+    }
+
+    // Remove only browser identity records belonging to the
+    // deleted account. Preserve unrelated accounts and data.
+    const identityKeys = [
+      "authUserId",
+      "activeUserId",
+      "currentUserId",
+      "loggedInUserId"
+    ];
+
+    for (const storage of [
+      window.localStorage,
+      window.sessionStorage
+    ]) {
+      try {
+        const oldIdentity = identityKeys.some(key =>
+          allowedIds.has(storage.getItem(key))
+        );
+
+        const raw = storage.getItem("currentUser");
+
+        if (raw) {
+          const user = JSON.parse(raw);
+
+          const ids = [
+            user.id,
+            user.uid,
+            user.supertokensUserId,
+            user.registeredUserId,
+            user.sessionUserId
+          ].filter(id => typeof id === "string" && id);
+
+          if (
+            ids.some(id => allowedIds.has(id)) ||
+            (!ids.length && oldIdentity)
+          ) {
+            storage.removeItem("currentUser");
+          }
+        }
+
+        for (const key of identityKeys) {
+          if (allowedIds.has(storage.getItem(key))) {
+            storage.removeItem(key);
+          }
+        }
+      } catch {}
+    }
+
+    window.dispatchEvent(new Event("auth:changed"));
+    window.dispatchEvent(new Event("user:updated"));
+
+    return "signedOut";
+  }
+
   throw new Error("Waiting for existing dashboard sign-out");
 }
 
@@ -237,12 +306,12 @@ export default function AccountDeletionCompletion() {
 
   const signingOut = useRef(null);
 
-  async function runSignOut(current) {
+  async function runSignOut(current, confirmed = false) {
     if (signingOut.current) {
       return signingOut.current;
     }
 
-    const operation = signOutDeletedAccount(current);
+    const operation = signOutDeletedAccount(current, confirmed);
     signingOut.current = operation;
 
     try {
@@ -291,7 +360,7 @@ export default function AccountDeletionCompletion() {
           setHidden(false);
           setMessage("Finishing sign-out…");
 
-          const outcome = await runSignOut(receipt);
+          const outcome = await runSignOut(receipt, true);
 
           if (stopped) return;
 
