@@ -75,7 +75,7 @@ async function sendRequest(session, body, expectedStatus) {
         ACCOUNT_DELETION_PENDING:
           "An account deletion operation is already pending.",
         DELETION_REQUEST_ALREADY_EXISTS:
-          "A deletion request already exists. Please contact support.",
+          "Your deletion request has already been recorded. Processing or media review may still be pending.",
         SESSION_EXPIRED:
           "Your session expired. Please sign in again."
       };

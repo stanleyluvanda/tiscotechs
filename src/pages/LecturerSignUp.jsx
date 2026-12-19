@@ -243,6 +243,7 @@ const oauthName = (sp.get("name") || googleSignupData.name || "").trim();
 
   // NEW → S3 image URL
   const [photo, setPhoto] = useState(null);
+  const [profileMediaReceipt, setProfileMediaReceipt] = useState(null);
 
   // Turnstile state
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -452,6 +453,9 @@ const gsi_scopeRole = buildGsiScopeRole({ scopeKey, role: "lecturer" });
               googleSignupSig,
               role: "lecturer",
               academicProfile: googleAcademicProfile,
+              ...(profileMediaReceipt?.url === photo && profileMediaReceipt?.receipt
+      ? { profileMediaReceipts: [profileMediaReceipt] }
+      : {}),
             }),
           }
         );
@@ -521,6 +525,9 @@ try {
     scopeKey,
     gsi_scopeRole,
     profile,
+    ...(profileMediaReceipt?.url === photo && profileMediaReceipt?.receipt
+      ? { profileMediaReceipts: [profileMediaReceipt] }
+      : {}),
    
   password: form.password,
   passwordHash,
@@ -776,6 +783,8 @@ if (oauthMode && googleSignup && googleSignupSig) {
               value={photo}
               onChange={setPhoto}
               folder="lecturer-profiles"
+              ownedProfileMedia
+              onOwnershipReceipt={setProfileMediaReceipt}
             />
 
             {/* Name + Title */}

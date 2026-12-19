@@ -1,3 +1,4 @@
+import { shouldUseOwnedProfileMedia, uploadAndClaimProfileMedia } from "../lib/profileMediaApi";
 // src/pages/LecturerDashboard.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -2485,12 +2486,19 @@ const onPickBanner = async (e) => {
     // 2) Upload to CloudFront via presigned PUT
     const blob = dataURLtoBlobSafe(bannerDataUrl);
     const fileName = `lecturer_banner_${Date.now()}.jpg`;
-    const { publicUrl } = await uploadBlobToCloudFront({
-      blob,
-      fileName,
-      contentType: "image/jpeg",
-      folder: "lecturer/banner",
-    });
+    const { publicUrl } = await shouldUseOwnedProfileMedia()
+      ? await uploadAndClaimProfileMedia({
+          file: blob,
+          folder: "banners",
+          contentType: "image/jpeg",
+          displayed: user
+        })
+      : await uploadBlobToCloudFront({
+          blob,
+          fileName,
+          contentType: "image/jpeg",
+          folder: "lecturer/banner",
+        });
 
     // 3) Persist ONLY the CloudFront URL to your lecturer profile (global across devices)
     await updateLecturerProfile({ bannerUrl: publicUrl }, user);
@@ -2549,12 +2557,19 @@ const onPickAvatar = async (e) => {
     // 2) Upload to CloudFront via presigned PUT
     const blob = dataURLtoBlobSafe(avatarDataUrl);
     const fileName = `lecturer_avatar_${Date.now()}.jpg`;
-    const { publicUrl } = await uploadBlobToCloudFront({
-      blob,
-      fileName,
-      contentType: "image/jpeg",
-      folder: "lecturer/avatar",
-    });
+    const { publicUrl } = await shouldUseOwnedProfileMedia()
+      ? await uploadAndClaimProfileMedia({
+          file: blob,
+          folder: "profiles",
+          contentType: "image/jpeg",
+          displayed: user
+        })
+      : await uploadBlobToCloudFront({
+          blob,
+          fileName,
+          contentType: "image/jpeg",
+          folder: "lecturer/avatar",
+        });
 
     // 3) Persist CloudFront URL
     await updateLecturerProfile({ photoUrl: publicUrl }, user);

@@ -1,3 +1,4 @@
+import { shouldUseOwnedProfileMedia, uploadAndClaimProfileMedia } from "../lib/profileMediaApi";
 // src/pages/StudentDashboard.jsx
 //import { useEffect, useMemo, useRef, useState } from "react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -3845,7 +3846,13 @@ useEffect(() => {
   if (!file) return;
 
   try {
-    const cloudUrl = await uploadToCloudFront({ file, folder: "banners" });
+    const cloudUrl = await shouldUseOwnedProfileMedia()
+      ? (await uploadAndClaimProfileMedia({
+          file,
+          folder: "banners",
+          displayed: user
+        })).publicUrl
+      : await uploadToCloudFront({ file, folder: "banners" });
 
     // ✅ IMPORTANT: persist to server so it's global
     /*await updateMyProfileOnServer({ bannerUrl: cloudUrl });*/
@@ -3865,7 +3872,13 @@ useEffect(() => {
   if (!file) return;
 
   try {
-    const cloudUrl = await uploadToCloudFront({ file, folder: "profiles" });
+    const cloudUrl = await shouldUseOwnedProfileMedia()
+      ? (await uploadAndClaimProfileMedia({
+          file,
+          folder: "profiles",
+          displayed: user
+        })).publicUrl
+      : await uploadToCloudFront({ file, folder: "profiles" });
 
     // ✅ IMPORTANT: persist to server so it's global
     /*await updateMyProfileOnServer({ photoUrl: cloudUrl });*/

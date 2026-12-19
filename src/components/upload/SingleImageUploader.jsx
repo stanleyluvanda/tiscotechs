@@ -1,3 +1,4 @@
+import { PROFILE_MEDIA_OWNERSHIP_ENABLED, uploadOwnedProfileImage } from "../../lib/profileMediaApi";
 // src/components/upload/SingleImageUploader.jsx
 import { useState } from "react";
 
@@ -142,6 +143,8 @@ export default function SingleImageUploader({
   value = null,
   onChange,
   folder = "uploads",
+  ownedProfileMedia = false,
+  onOwnershipReceipt,
   accept = "image/*",
   maxSizeMB = 5,
   label = "Profile Photo", // ✅ NEW
@@ -171,6 +174,22 @@ export default function SingleImageUploader({
 
     if (uploadFile.size > maxBytes) {
       setError(`Max file size is ${maxSizeMB}MB`);
+      return;
+    }
+
+    if (PROFILE_MEDIA_OWNERSHIP_ENABLED && ownedProfileMedia) {
+      const uploaded = await uploadOwnedProfileImage({
+        file: uploadFile,
+        folder: "profiles",
+        endpoint: UPLOAD_LAMBDA
+      });
+
+      onOwnershipReceipt?.({
+        url: uploaded.publicUrl,
+        receipt: uploaded.receipt
+      });
+
+      onChange?.(uploaded.publicUrl);
       return;
     }
 

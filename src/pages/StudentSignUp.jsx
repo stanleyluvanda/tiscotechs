@@ -257,7 +257,8 @@ const oauthName = (sp.get("name") || googleSignupData.name || "").trim();
   }, [oauthMode, oauthEmail, oauthName]);
 
   /* ----------------- PHOTO (S3 URL) ----------------- */
-  const [photo, setPhoto] = useState(null); // SingleImageUploader output
+  const [photo, setPhoto] = useState(null);
+  const [profileMediaReceipt, setProfileMediaReceipt] = useState(null); // SingleImageUploader output
 
   /* ----------------- Turnstile ----------------- */
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -475,6 +476,9 @@ if (oauthMode) {
           googleSignupSig,
           role: "student",
           academicProfile: profile,
+          ...(profileMediaReceipt?.url === photo && profileMediaReceipt?.receipt
+      ? { profileMediaReceipts: [profileMediaReceipt] }
+      : {}),
         }),
       }
     );
@@ -556,6 +560,9 @@ try {
         role: "student",
         scopeKey,
         profile,
+        ...(profileMediaReceipt?.url === photo && profileMediaReceipt?.receipt
+      ? { profileMediaReceipts: [profileMediaReceipt] }
+      : {}),
         name: form.name,
         gender: form.gender,
         continent: form.continent,
@@ -832,7 +839,7 @@ const newUser = {
   )}
 
             {/* NEW S3 IMAGE UPLOADER */}
-            <SingleImageUploader value={photo} onChange={setPhoto} folder="profiles" />
+            <SingleImageUploader value={photo} onChange={setPhoto} folder="profiles" ownedProfileMedia onOwnershipReceipt={setProfileMediaReceipt} />
 
             {/* BASIC */}
             <input
