@@ -632,8 +632,7 @@ if (oauthMode && googleSignup && googleSignupSig) {
 
     /* ------------------ Local mirrors ------------------ */
     sessionStorage.setItem("currentEmail", emailNorm);
-    /*sessionStorage.setItem("currentPassword", form.password);*/
-    if (!oauthMode) sessionStorage.setItem("currentPassword", form.password);
+    sessionStorage.removeItem("currentPassword");
 
     const id = `email:${emailNorm}`;
     /*const id = `l_${Date.now()}`;*/
@@ -667,14 +666,7 @@ if (oauthMode && googleSignup && googleSignupSig) {
     localStorage.setItem("users", JSON.stringify(users));
     localStorage.setItem("usersById", JSON.stringify(byId));
 
-    const stub = { ...newUser }; // no password
-    sessionStorage.setItem("currentUser", JSON.stringify(stub));
-    trySet("currentUser", JSON.stringify(stub));
-
-    for (const k of ["authUserId", "activeUserId", "currentUserId", "loggedInUserId"]) {
-      sessionStorage.setItem(k, id);
-      trySet(k, id);
-    }
+    // Active member identity is established by the existing login flow.
 
     if (window.turnstile && turnstileWidgetIdRef.current) {
       try {
@@ -682,7 +674,7 @@ if (oauthMode && googleSignup && googleSignupSig) {
       } catch {}
     }
 
-    navigate("/lecturer/dashboard", { replace: true });
+    navigate("/login?role=lecturer", { replace: true });
   };
 
   /* ------------------ Options ------------------ */
