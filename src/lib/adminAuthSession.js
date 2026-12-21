@@ -806,7 +806,46 @@ async function authenticatedFetch(path, options = {}) {
 // EXPORT: EXISTING FUNCTIONS + NEW AUTHENTICATED FETCH
 // ======================================================
 
+async function memberDeletionRequest(input, { signal } = {}) {
+  if (!["PREVIEW", "REQUEST", "STATUS"].includes(input?.action)) {
+    throw authError("Invalid deletion action.", 400);
+  }
+
+  const session = getStoredSession();
+  const token = session?.accessToken;
+
+  if (!token) {
+    throw authError(
+      "Please sign in as administrator again.",
+      401,
+      "UNAUTHORIZED"
+    );
+  }
+
+  const data = await request("member-deletion", {
+    body: input,
+    token,
+    signal,
+  });
+
+  const current = getStoredSession();
+
+  if (
+    current?.accessToken !== token ||
+    current?.profileOwnerId !== session.profileOwnerId
+  ) {
+    throw authError(
+      "Administrator session changed.",
+      401,
+      "UNAUTHORIZED"
+    );
+  }
+
+  return data;
+}
+
 export const AdminAuthSession = {
+  memberDeletionRequest,
   login,
   verifySession,
   logout,

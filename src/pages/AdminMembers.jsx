@@ -1,6 +1,7 @@
 // src/pages/AdminMembers.jsx
 import { useEffect, useMemo, useState } from "react";
 import useNoIndex from "../lib/useNoIndex";
+import AdminMemberDeletionDialog from "../components/account/AdminMemberDeletionDialog.jsx";
 
 /* ---------- storage helpers (kept as fallback) ---------- */
 function safeParse(json) {
@@ -257,6 +258,9 @@ export default function AdminMembers() {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [serverBacked, setServerBacked] = useState(false);
+  const [deletionTarget, setDeletionTarget] = useState(null);
+  const [deletionRequests, setDeletionRequests] = useState([]);
 
 
   // Filters & search
@@ -273,9 +277,11 @@ export default function AdminMembers() {
   async function load() {
     setError("");
     setLoading(true);
+    setServerBacked(false);
     try {
       const remote = await fetchAllMembersFromServer();
       setRows(remote);
+      setServerBacked(true);
     } catch (e) {
       console.warn("[AdminMembers] remote fetch failed, falling back to localStorage:", e);
       setError("Could not load members from server. Showing local-only data (this device/browser) as fallback.");
@@ -376,6 +382,57 @@ export default function AdminMembers() {
     setPage(1);
   }, [tab, fContinent, fCountry, fUniversity, query, pageSize]);
 
+  function pendingDeletion(user) {
+    const email = String(user.email || "").trim().toLowerCase();
+
+    return deletionRequests.find(receipt =>
+      receipt.email === email &&
+      receipt.role === user.role &&
+      (
+        !user.raw?.supertokensUserId ||
+        receipt.registeredId === user.raw.supertokensUserId
+      )
+    );
+  }
+
+  function openDeletion(user) {
+    if (!serverBacked || !["student", "lecturer"].includes(user.role)) return;
+
+    const receipt = pendingDeletion(user);
+
+    if (receipt) {
+      setDeletionTarget({ initialReceipt: receipt });
+      return;
+    }
+
+    setDeletionTarget({
+      member: {
+        email: String(user.email || "").trim().toLowerCase(),
+        role: user.role,
+        expectedRegisteredId: user.raw?.supertokensUserId || null,
+      }
+    });
+  }
+
+  function recordDeletion(receipt) {
+    setDeletionRequests(previous => [
+      ...previous.filter(item => item.requestId !== receipt.requestId),
+      receipt,
+    ]);
+  }
+
+  function completeDeletion(receipt) {
+    setDeletionRequests(previous =>
+      previous.filter(item => item.requestId !== receipt.requestId)
+    );
+
+    setDeletionTarget(null);
+
+    // Refresh authoritative server membership records.
+    // Never remove another membership by email alone.
+    load();
+  }
+
   function toggleActive(id) {
     setRows((prev) =>
       prev.map((u) => {
@@ -450,6 +507,36 @@ export default function AdminMembers() {
         <div className="mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
           {error}
         </div>
+      )}
+
+      {deletionRequests.length > 0 && (
+        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+          <p className="text-sm font-semibold">Account deletion requests</p>
+
+          {deletionRequests.map(receipt => (
+            <div key={receipt.requestId} className="flex flex-wrap items-center gap-3 text-sm">
+              <span>{receipt.email}</span>
+
+              <button
+                type="button"
+                onClick={() => setDeletionTarget({ initialReceipt: receipt })}
+                className="text-blue-700 hover:underline"
+              >
+                Check deletion status
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {deletionTarget && (
+        <AdminMemberDeletionDialog
+          member={deletionTarget.member}
+          initialReceipt={deletionTarget.initialReceipt}
+          onAccepted={recordDeletion}
+          onCompleted={completeDeletion}
+          onClose={() => setDeletionTarget(null)}
+        />
       )}
 
       {/* Stats */}
@@ -560,6 +647,15 @@ export default function AdminMembers() {
                     >
                       {u.active ? "Deactivate" : "Reactivate"}
                     </button>
+                    {serverBacked && ["student", "lecturer"].includes(u.role) && (
+                      <button
+                        type="button"
+                        onClick={() => openDeletion(u)}
+                        className="text-red-700 font-medium hover:underline whitespace-nowrap"
+                      >
+                        {pendingDeletion(u) ? "Check deletion" : "Delete account"}
+                      </button>
+                    )}
                   </div>
                 </Td>
               </tr>
