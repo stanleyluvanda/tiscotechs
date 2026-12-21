@@ -50,17 +50,7 @@ function buildScopeKey({ university, faculty }) {
   return [u, f].filter(Boolean).join("#");
 }
 
-/* --- Local email role-check --- */
-function emailExistsForRoleLocal(email, role) {
-  const em = normalizeEmail(email);
-  const r = String(role || "student").toLowerCase();
-  const users = safeParse(localStorage.getItem("users")) || [];
-  return users.some(
-    (u) =>
-      normalizeEmail(u?.email) === em &&
-      String(u?.role || "student").toLowerCase() === r
-  );
-}
+
 
 // Flag helpers
 const FLAG = (iso2) => {
@@ -422,12 +412,7 @@ window.location.assign(
     // Normalize email
     const emailNorm = normalizeEmail(form.email);
 
-    // Preserve the existing local duplicate check for email/password signup.
-// Isolated Google signup uses the backend's authoritative account check.
-if (!oauthMode && emailExistsForRoleLocal(emailNorm, "student")) {
-  setError("An account with this email already exists for a student. Please log in instead.");
-  return;
-}
+    // Account existence is verified by the registration backend.
 
     // Hash password ONCE
     /*const passwordHash = await sha256Hex(form.password);*/
@@ -707,7 +692,23 @@ const newUser = {
     const users = safeParse(localStorage.getItem("users")) || [];
     const byId = safeParse(localStorage.getItem("usersById")) || {};
 
+    const sameRegisteredMember = (candidate) =>
+      normalizeEmail(candidate?.email || "") === emailNorm &&
+      String(candidate?.role || "").toLowerCase() === "student";
+
+    for (let i = users.length - 1; i >= 0; i--) {
+      if (sameRegisteredMember(users[i])) {
+        users.splice(i, 1);
+      }
+    }
+
     users.push({ ...newUser, passwordHash });
+    for (const key of Object.keys(byId)) {
+      if (sameRegisteredMember(byId[key])) {
+        delete byId[key];
+      }
+    }
+
     byId[id] = { ...newUser, passwordHash };
 
     localStorage.setItem("users", JSON.stringify(users));

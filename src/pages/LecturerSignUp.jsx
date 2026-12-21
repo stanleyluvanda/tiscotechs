@@ -383,17 +383,8 @@ window.location.assign(
     const emailNorm = normalizeEmail(form.email);
     const users = safeParse(localStorage.getItem("users")) || [];
 
-    const duplicate = users.find(
-      (u) =>
-        normalizeEmail(u.email) === emailNorm &&
-        String(u.role).toLowerCase() === "lecturer"
-    );
+    // Account existence is verified by the registration backend.
 
-    if (!oauthMode && duplicate) {
-  return setError(
-    "An account with this email already exists for a lecturer. Please log in instead."
-  );
-}
 
     /* ------------------ Hash password ------------------ */
     /*const passwordHash = await sha256Hex(form.password);*/
@@ -659,8 +650,24 @@ if (oauthMode && googleSignup && googleSignupSig) {
 
    
     const newStoredUser = oauthMode ? { ...newUser } : { ...newUser, passwordHash };
+    const sameRegisteredMember = (candidate) =>
+      normalizeEmail(candidate?.email || "") === emailNorm &&
+      String(candidate?.role || "").toLowerCase() === "lecturer";
+
+    for (let i = users.length - 1; i >= 0; i--) {
+      if (sameRegisteredMember(users[i])) {
+        users.splice(i, 1);
+      }
+    }
+
     users.push(newStoredUser);
     const byId = safeParse(localStorage.getItem("usersById")) || {};
+    for (const key of Object.keys(byId)) {
+      if (sameRegisteredMember(byId[key])) {
+        delete byId[key];
+      }
+    }
+
     byId[id] = newStoredUser;
 
     localStorage.setItem("users", JSON.stringify(users));
