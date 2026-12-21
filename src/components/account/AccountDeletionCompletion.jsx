@@ -302,6 +302,11 @@ export default function AccountDeletionCompletion() {
   const [status, setStatus] = useState("PROCESSING");
   const [notice, setNotice] = useState(null);
   const [hidden, setHidden] = useState(false);
+  const [compact, setCompact] = useState(
+    () => Boolean(readReceipt())
+  );
+  const [leaving, setLeaving] = useState(false);
+  const activeReceipt = useRef(receipt);
   const [message, setMessage] = useState("");
 
   const signingOut = useRef(null);
@@ -325,7 +330,10 @@ export default function AccountDeletionCompletion() {
     function onStarted(event) {
       if (!validReceipt(event.detail)) return;
 
+      activeReceipt.current = event.detail;
       setReceipt(event.detail);
+      setCompact(false);
+      setLeaving(false);
       setStatus("PROCESSING");
       setHidden(false);
       setMessage("");
@@ -339,30 +347,64 @@ export default function AccountDeletionCompletion() {
     };
   }, []);
 
+  // Long-running deletion should not obstruct the website.
+  useEffect(() => {
+    if (!receipt || status !== "PROCESSING" || hidden || compact) {
+      return;
+    }
+
+    const timer = setTimeout(
+      () => setCompact(true),
+      8000
+    );
+
+    return () => clearTimeout(timer);
+  }, [receipt, status, hidden, compact]);
+
   useEffect(() => {
     if (!ENABLED || !receipt) return;
 
     let stopped = false;
+    let finished = false;
+    let inFlight = false;
     let timer;
 
+    const startedAt = Date.now();
+
+    function isCurrent() {
+      return !stopped && activeReceipt.current === receipt;
+    }
+
     async function poll() {
-      let delay = 10000;
+      if (!isCurrent() || finished || inFlight) return;
+
+      clearTimeout(timer);
+
+      inFlight = true;
+
+      let delay = document.hidden
+        ? 30000
+        : Date.now() - startedAt < 15000
+          ? 3000
+          : 10000;
 
       try {
         const result = await checkStatus(receipt);
 
-        if (stopped) return;
+        if (!isCurrent()) return;
 
         setStatus(result);
         setMessage("");
 
         if (result === "COMPLETED") {
-          setHidden(false);
           setMessage("Finishing sign-out…");
 
           const outcome = await runSignOut(receipt, true);
 
-          if (stopped) return;
+          if (!isCurrent()) return;
+
+          finished = true;
+          activeReceipt.current = null;
 
           clearReceipt();
 
@@ -371,63 +413,118 @@ export default function AccountDeletionCompletion() {
             differentAccount: outcome === "different"
           });
 
+          setHidden(false);
           setReceipt(null);
           setMessage("");
           return;
         }
 
         if (result === "UNAVAILABLE") {
+          finished = true;
+          setCompact(true);
           setHidden(false);
           return;
         }
 
         if (result === "REVIEW_REQUIRED") {
+          setCompact(true);
+          setHidden(false);
           delay = 60000;
         }
       } catch {
-        if (stopped) return;
+        if (!isCurrent()) return;
 
         setMessage(
-          "Checking your deletion status. Please wait…"
+          "Still checking your deletion status. You do not need to submit another request."
         );
 
         delay = 15000;
-      }
+      } finally {
+        inFlight = false;
 
-      if (!stopped) {
-        timer = setTimeout(poll, delay);
+        if (isCurrent() && !finished) {
+          timer = setTimeout(poll, delay);
+        }
       }
     }
+
+    function onVisibilityChange() {
+      if (!document.hidden) poll();
+    }
+
+    document.addEventListener(
+      "visibilitychange",
+      onVisibilityChange
+    );
 
     poll();
 
     return () => {
       stopped = true;
       clearTimeout(timer);
+
+      document.removeEventListener(
+        "visibilitychange",
+        onVisibilityChange
+      );
     };
   }, [receipt]);
 
   async function leaveProcessing() {
-    if (!receipt) return;
+    const current = receipt;
+
+    if (!current || leaving) return;
+
+    if (["/login", "/login/"].includes(window.location.pathname)) {
+      setHidden(true);
+      return;
+    }
+
+    setLeaving(true);
 
     try {
-      await runSignOut(receipt);
-
-      if (status === "UNAVAILABLE") {
-        clearReceipt();
-        setReceipt(null);
-      } else {
-        // Existing logout may clear session storage.
-        // Restore only the receipt, not any deleted profile.
-        saveReceipt(receipt);
-      }
-
-      setHidden(true);
-    } catch {
-      setMessage(
-        "Automatic sign-out is unavailable. Please try again."
+      const outcome = await runSignOut(
+        current,
+        status === "COMPLETED"
       );
+
+      if (activeReceipt.current !== current) return;
+
+      // Preserve the receipt while processing continues.
+      saveReceipt(current);
+
+      setCompact(true);
+      setHidden(true);
+
+      if (
+        outcome === "signedOut" &&
+        !["/login", "/login/"].includes(window.location.pathname)
+      ) {
+        window.location.replace(
+          "/login?role=" + current.role
+        );
+      }
+    } catch {
+      if (activeReceipt.current === current) {
+        setMessage(
+          "Automatic sign-out is unavailable. Please try again."
+        );
+      }
+    } finally {
+      if (activeReceipt.current === current) {
+        setLeaving(false);
+      }
     }
+  }
+
+  function dismissReview() {
+    // Dismiss only the browser notice.
+    // Never cancel or modify the backend deletion request.
+    activeReceipt.current = null;
+    clearReceipt();
+    setReceipt(null);
+    setHidden(true);
+    setMessage("");
   }
 
   function acknowledge() {
@@ -445,11 +542,22 @@ export default function AccountDeletionCompletion() {
     return null;
   }
 
+  const compactLayout = notice
+    ? notice.differentAccount
+    : compact;
+
+  const onLoginPage =
+    ["/login", "/login/"].includes(window.location.pathname);
+
   return createPortal(
-    <div className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/50 p-4">
+    <div className={
+      compactLayout
+        ? "fixed bottom-4 left-4 right-4 z-[2147483647] sm:left-auto sm:w-full sm:max-w-sm"
+        : "fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/50 p-4"
+    }>
       <section
-        role="dialog"
-        aria-modal="true"
+        role={compactLayout ? "region" : "dialog"}
+        aria-modal={compactLayout ? undefined : true}
         aria-labelledby="deletion-completion-title"
         className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
@@ -466,7 +574,9 @@ export default function AccountDeletionCompletion() {
           </h2>
         </header>
 
-        <div className="space-y-5 p-6">
+        <div className={
+          compactLayout ? "space-y-3 p-4" : "space-y-5 p-6"
+        }>
           {notice ? (
             <>
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-green-600 bg-green-50 text-3xl font-bold text-green-700">
@@ -474,7 +584,9 @@ export default function AccountDeletionCompletion() {
               </div>
 
               <p className="text-center text-lg font-semibold text-green-700">
-                You have successfully deleted your account.
+                {notice.differentAccount
+                  ? "Your previous account deletion has been completed."
+                  : "You have successfully deleted your account."}
               </p>
 
               <p className="text-slate-700">
@@ -494,7 +606,7 @@ export default function AccountDeletionCompletion() {
 
               <button
                 type="button"
-                autoFocus
+                autoFocus={!compactLayout}
                 onClick={acknowledge}
                 className="w-full rounded-xl bg-[#6aab43] px-4 py-3 font-medium text-white hover:bg-green-700"
               >
@@ -509,13 +621,16 @@ export default function AccountDeletionCompletion() {
                     ? "Your account deletion requires additional review."
                     : status === "UNAVAILABLE"
                       ? "Deletion status could not be confirmed."
-                      : "Your account deletion is being processed."}
+                      : status === "COMPLETED"
+                        ? "Account deletion confirmed."
+                        : "Your account deletion is being processed."}
                 </p>
 
                 <p className="text-sm text-slate-600">
-                  {status === "UNAVAILABLE"
-                    ? "Please contact support using the request reference below."
-                    : "You will receive confirmation when your account has been permanently deleted."}
+                  {status === "UNAVAILABLE" ||
+                    status === "REVIEW_REQUIRED"
+                    ? "Permanent deletion has not been confirmed. Please contact support with the request reference below. Closing this message does not cancel your request."
+                    : "Your request is being processed automatically. You can continue to the login page without waiting. Keep this tab open to receive your confirmation."}
                 </p>
 
                 {message && (
@@ -529,13 +644,33 @@ export default function AccountDeletionCompletion() {
                 Request reference: {receipt.requestId}
               </p>
 
-              <button
-                type="button"
-                onClick={leaveProcessing}
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-700"
-              >
-                Sign out now
-              </button>
+              {status === "REVIEW_REQUIRED" ||
+                status === "UNAVAILABLE" ? (
+                <button
+                  type="button"
+                  onClick={dismissReview}
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-700"
+                >
+                  Close message
+                </button>
+              ) : onLoginPage ? (
+                <button
+                  type="button"
+                  onClick={() => setHidden(true)}
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-700"
+                >
+                  Hide status
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={leaving}
+                  onClick={leaveProcessing}
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-700 disabled:opacity-50"
+                >
+                  {leaving ? "Signing out…" : "Continue to login"}
+                </button>
+              )}
             </>
           )}
         </div>
