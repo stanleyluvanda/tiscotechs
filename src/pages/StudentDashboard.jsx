@@ -1,3 +1,5 @@
+import { applyFormerMemberPresentation } from "../lib/formerMemberPresentation";
+import FormerMemberAvatar from "../components/FormerMemberAvatar";
 import { useAccountDeletionSignOut } from "../components/account/AccountDeletionCompletion.jsx";
 import { shouldUseOwnedProfileMedia, uploadAndClaimProfileMedia } from "../lib/profileMediaApi";
 // src/pages/StudentDashboard.jsx
@@ -613,7 +615,11 @@ function FilterPill({ label, active, onClick, activeClassName, showNew=false }) 
 function ToolbarButton({ onClick, label, title }) {
   return <button type="button" onClick={onClick} title={title} className="rounded border border-slate-100 px-2 py-1 text-sm hover:bg-slate-50">{label}</button>;
 }
-function Avatar({ size="md", url, name, online=false }) {
+function Avatar({ size="md", url, name, online=false, formerMemberRecord }) {
+  if (formerMemberRecord?.authorAnonymized === true) {
+    return <FormerMemberAvatar record={formerMemberRecord} size={size} compact={false} />;
+  }
+
   const sizeClass = size==="lg"?"h-16 w-16":size==="sm"?"h-8 w-8":"h-10 w-10";
   //const cls = `${sizeClass} relative rounded-full bg-slate-300 flex items-center justify-center overflow-hidden`;
   const cls = `${sizeClass} relative flex-shrink-0 rounded-full bg-slate-300 flex items-center justify-center overflow-hidden`;
@@ -1002,7 +1008,7 @@ function CommentThread({comment,readOnly,onAddReply,onOpenLightbox,onOpenReplies
   return (
     <div className="text-sm">
       <div className="flex items-start gap-2">
-        <Avatar size="sm" url={comment.authorPhoto} name={comment.author}/>
+        <Avatar formerMemberRecord={comment} size="sm" url={comment.authorPhoto} name={comment.author}/>
         <div className="flex-1">
           {/*<div className="font-medium text-slate-800">{comment.author}</div>
           <div className="text-xs text-slate-500 mb-1">{comment.authorProgram||""}</div>*/}
@@ -1079,7 +1085,7 @@ const replies = Array.isArray(comment.replies) ? comment.replies : [];
   key={r?.id || `${comment.id || "comment"}-reply-${index}`}
   className="flex items-start gap-2"
 >
-          <Avatar size="sm" url={r?.authorPhoto} name={r?.author} />
+          <Avatar formerMemberRecord={r} size="sm" url={r?.authorPhoto} name={r?.author} />
           <div>
             <div className="font-bold text-slate-900">{r?.author}</div>
 
@@ -1420,7 +1426,7 @@ const files = mergedFiles.filter((a) => {
     }
   }}
 >
-  <Avatar
+  <Avatar formerMemberRecord={post}
     size="md"
     url={post.authorPhoto}
     name={post.author}
@@ -2609,6 +2615,10 @@ function findUserByIdentity({ authorId, author, email }) {
 
 // Normalize reply objects coming from backend into the shape the UI expects
 function normalizeReplyFromBackend(r) {
+  return applyFormerMemberPresentation(r, normalizeReplyFromBackendShape(r));
+}
+
+function normalizeReplyFromBackendShape(r) {
   if (!r) return null;
 
   const authorId =
@@ -2689,6 +2699,10 @@ function normalizeReplyFromBackend(r) {
 
 // Normalize comments (which can contain replies)
 function normalizeCommentFromBackend(c) {
+  return applyFormerMemberPresentation(c, normalizeCommentFromBackendShape(c));
+}
+
+function normalizeCommentFromBackendShape(c) {
   if (!c) return null;
 
   const base = normalizeReplyFromBackend(c);

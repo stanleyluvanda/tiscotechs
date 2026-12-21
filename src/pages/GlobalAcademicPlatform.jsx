@@ -1,3 +1,5 @@
+import { formerMemberFields, applyFormerMemberPresentation } from "../lib/formerMemberPresentation";
+import FormerMemberAvatar from "../components/FormerMemberAvatar";
 // src/pages/GlobalAcademicPlatform.jsx
 /*import { useEffect, useMemo, useRef, useState, memo, forwardRef } from "react";*/
 import { useEffect, useMemo, useRef, useState, memo, forwardRef, Fragment } from "react";
@@ -124,6 +126,10 @@ function normalizeAuthorSnapshot(p) {
 }
 
 function normalizePostShape(p) {
+  return applyFormerMemberPresentation(p, normalizePostShapeShape(p));
+}
+
+function normalizePostShapeShape(p) {
   const author = normalizeAuthorSnapshot(p);
   const postRole = String(p?.role ?? p?.authorRole ?? author?.role ?? "").toLowerCase().trim();
 
@@ -261,6 +267,7 @@ function normalizePostShape(p) {
           authorCountry: pickFirst(c?.authorCountry, c?.author?.country, c?.country, ""),
           authorCountryCode: pickFirst(c?.authorCountryCode, c?.author?.countryCode, c?.countryCode, c?.country_code, ""),
           authorPhoto: pickFirst(c?.authorPhoto, c?.authorAvatarUrl, c?.authorPhotoUrl, c?.author?.photoUrl, ""),
+          ...formerMemberFields(c),
 
           createdAt: c?.createdAt || Date.now(),
 
@@ -342,6 +349,7 @@ function mergePreferRich(localP, remoteP) {
       authorCountry: c.authorCountry?.trim() ? c.authorCountry : existing.authorCountry,
       authorCountryCode: c.authorCountryCode?.trim() ? c.authorCountryCode : existing.authorCountryCode,
       authorPhoto: c.authorPhoto?.trim() ? c.authorPhoto : existing.authorPhoto,
+      ...formerMemberFields(c.authorAnonymized === true ? c : existing),
     });
   }
 
@@ -424,7 +432,11 @@ function HeaderBar({ title, square = false }) {
   );
 }
 
-function Avatar({ url, name, size = "md", online = false }) {
+function Avatar({ url, name, size = "md", online = false, formerMemberRecord }) {
+  if (formerMemberRecord?.authorAnonymized === true) {
+    return <FormerMemberAvatar record={formerMemberRecord} size={size} compact={true} />;
+  }
+
   const sz = size === "lg" ? "h-12 w-12" : size === "sm" ? "h-7 w-7" : "h-9 w-9";
   const initials =
     (name || "User")
@@ -3341,7 +3353,7 @@ aria-expanded={open}
           {visibleAnswers.map((a) => (
             <div key={a.id} className="mt-3">
               <div className="flex items-start gap-2">
-                <Avatar
+                <Avatar formerMemberRecord={a}
                   url={a.authorPhoto}
                   name={nameWithTitle(a.author, a.authorTitle)}
                   size="sm"
@@ -3477,7 +3489,7 @@ aria-expanded={open}
                    
                     <div key={r.id} className="mt-3 pl-1 sm:pl-4 border-l border-slate-200">
                       <div className="flex items-start gap-2">
-                        <Avatar
+                        <Avatar formerMemberRecord={r}
                           url={r.authorPhoto}
                           name={nameWithTitle(r.author, r.authorTitle)}
                           size="sm"
@@ -4308,7 +4320,7 @@ aria-expanded={open}
     <Card className="p-0" ref={(el) => el && (postRefs.current[post.id] = el)}>
                 <div className="p-4">
                   <div className="flex items-start gap-3">
-                    <Avatar url={post.author?.photoUrl} name={nameWithTitle(post.author?.name, post.author?.title)} online={isOnline(post.author?.id)} />
+                    <Avatar formerMemberRecord={post} url={post.author?.photoUrl} name={nameWithTitle(post.author?.name, post.author?.title)} online={isOnline(post.author?.id)} />
                     <div className="min-w-0">
                       <div className="text-sm text-slate-500">
                         {/*<span className="font-semibold text-slate-900">{nameWithTitle(post.author?.name, post.author?.title)}</span>*/}

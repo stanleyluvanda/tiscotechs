@@ -1,3 +1,5 @@
+import { formerMemberFields, formerMemberAuthorFields } from "../lib/formerMemberPresentation";
+import FormerMemberAvatar from "../components/FormerMemberAvatar";
 // src/pages/UniversityAcademicPlatform.jsx
 /*import { useEffect, useMemo, useRef, useState, memo, forwardRef } from "react";*/
 import { useEffect, useMemo, useRef, useState, memo, forwardRef, Fragment } from "react";
@@ -246,6 +248,7 @@ function normalizeThreadComments(rawComments) {
         authorRole: role || "",
         authorProgram: c.authorProgram ?? c.program ?? "Program",
         authorPhoto: c.authorPhoto ?? c.authorAvatarUrl ?? c.photoUrl ?? "",
+        ...formerMemberFields(c),
 
         html,
         text: rawText,
@@ -311,6 +314,7 @@ const out = {
   authorRole: role || "",
   authorProgram: c.authorProgram ?? c.program ?? "Program",
   authorPhoto: c.authorPhoto ?? c.authorAvatarUrl ?? c.photoUrl ?? "",
+        ...formerMemberFields(c),
 
   html,
   text: rawText,
@@ -406,7 +410,11 @@ function HeaderBar({ title, square = false }) {
     </div>
   );
 }
-function Avatar({ url, name, size = "md", online = false }) {
+function Avatar({ url, name, size = "md", online = false, formerMemberRecord }) {
+  if (formerMemberRecord?.authorAnonymized === true) {
+    return <FormerMemberAvatar record={formerMemberRecord} size={size} compact={true} />;
+  }
+
   const sz =
     size === "lg" ? "h-12 w-12" : size === "sm" ? "h-7 w-7" : "h-9 w-9";
   const initials =
@@ -1807,6 +1815,7 @@ function setPostsIfChanged(makeNext) {
       program: authorObj?.program ?? p.authorProgram ?? p.program ?? "Program",
       title: authorObj?.title ?? p.authorTitle ?? "",
       photoUrl: authorObj?.photoUrl ?? p.authorAvatarUrl ?? p.authorPhoto ?? "",
+      ...formerMemberAuthorFields(p),
       country: authorObj?.country ?? p.authorCountry ?? "",
       countryFlag: authorObj?.countryFlag ?? p.authorCountryFlag ?? "",
     };
@@ -3025,7 +3034,7 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
             {answers.map((a) => (
               <div key={a.id} className="mt-3">
   <div className="flex items-start gap-2">
-    <Avatar url={a.authorPhoto} name={a.author} size="sm" online={isOnline(a.authorId)} />
+    <Avatar formerMemberRecord={a} url={a.authorPhoto} name={a.author} size="sm" online={isOnline(a.authorId)} />
 
     <div className="min-w-0 flex-1">
       {/* ✅ meta next to avatar */}
@@ -3123,7 +3132,7 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
 
         <div key={r.id} className="mt-3 pl-0 sm:pl-4 sm:border-l sm:border-slate-200">
           <div className="flex items-start gap-2">
-            <Avatar url={r.authorPhoto} name={r.author} size="sm" online={isOnline(r.authorId)} />
+            <Avatar formerMemberRecord={r} url={r.authorPhoto} name={r.author} size="sm" online={isOnline(r.authorId)} />
 
             <div className="min-w-0 flex-1">
               {/* ✅ meta next to avatar */}
@@ -3925,7 +3934,7 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
             >
               <div className="p-3 sm:p-4">
                 <div className="flex items-start gap-2 sm:gap-3">
-  <Avatar
+  <Avatar formerMemberRecord={post}
     url={post.author?.photoUrl}
     name={post.author?.name}
     online={isOnline(post.author?.id)}

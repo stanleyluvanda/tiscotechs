@@ -1,3 +1,4 @@
+import { applyFormerMemberPresentation } from "./formerMemberPresentation";
 // src/lib/postsApi.js
 import { ScholarsAuthSession } from "./scholarsAuthSession";
 // Universal helper for global posts API
@@ -309,6 +310,10 @@ function clearThreadCacheFor(threadId) {
  * @param {string|null} inferredParentId - used when reply is inside raw.replies[]
  */
 function normalizeCommentFromServer(raw = {}, inferredParentId = null) {
+  return applyFormerMemberPresentation(raw, normalizeCommentFromServerShape(raw, inferredParentId));
+}
+
+function normalizeCommentFromServerShape(raw = {}, inferredParentId = null) {
   const createdAt = toNumber(
     raw.createdAt || raw.created_at || raw.ts || raw.timestamp,
     Date.now()
@@ -542,6 +547,10 @@ function buildThreadFromFlatComments(comments = []) {
  * Normalize one post from server into the shape your UIs expect.
  */
 function normalizePostFromServer(raw = {}, scopeHint = "") {
+  return applyFormerMemberPresentation(raw, normalizePostFromServerShape(raw, scopeHint));
+}
+
+function normalizePostFromServerShape(raw = {}, scopeHint = "") {
   const createdAt = toNumber(
     raw.createdAt || raw.created_at || raw.ts || raw.timestamp,
     Date.now()

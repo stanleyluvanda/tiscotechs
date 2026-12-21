@@ -1,3 +1,4 @@
+import FormerMemberAvatar from "../components/FormerMemberAvatar";
 import { useAccountDeletionSignOut } from "../components/account/AccountDeletionCompletion.jsx";
 import { shouldUseOwnedProfileMedia, uploadAndClaimProfileMedia } from "../lib/profileMediaApi";
 // src/pages/LecturerDashboard.jsx
@@ -6308,7 +6309,11 @@ function ToolbarButton({ onClick, label, title }) {
   );
 }
 /* Avatar with optional online dot */
-function Avatar({ size = "md", url, name, online=false }) {
+function Avatar({ size = "md", url, name, online=false, formerMemberRecord }) {
+  if (formerMemberRecord?.authorAnonymized === true) {
+    return <FormerMemberAvatar record={formerMemberRecord} size={size} compact={false} />;
+  }
+
   const sizeClass = size === "lg" ? "h-16 w-16" : size === "sm" ? "h-8 w-8" : "h-10 w-10";
   /*const container = `${sizeClass} relative rounded-full bg-slate-300 flex items-center justify-center overflow-hidden`;*/
   const container = `${sizeClass} relative shrink-0 rounded-full bg-slate-300 flex items-center justify-center overflow-hidden`;
@@ -6499,7 +6504,7 @@ function PostCard({post,readOnly,onToggleLike,onAddComment,onAddReply,onDelete,o
 
       {/* Header */}
 <div className="flex items-center gap-3">
-  <Avatar
+  <Avatar formerMemberRecord={post}
     size="md"
     url={post.authorPhoto || post.authorAvatarUrl || post.authorAvatar || post.avatarUrl}
     name={post.authorName || post.author || post.name}
@@ -7062,7 +7067,7 @@ function CommentThread({ comment, readOnly, onAddReply, onOpenReplies,onLoadMore
   return (
   <div className="text-sm">
     <div className="flex items-start gap-2">
-      <Avatar size="sm" url={comment.authorPhoto} name={commentAuthorName} />
+      <Avatar formerMemberRecord={comment} size="sm" url={comment.authorPhoto} name={commentAuthorName} />
       <div className="flex-1">
         {/*<div className="font-medium text-slate-800">
           {displayWithTitle(commentAuthorName, "", commentAuthorName)}
@@ -7186,7 +7191,7 @@ function CommentThread({ comment, readOnly, onAddReply, onOpenReplies,onLoadMore
       className="flex items-start gap-2 scroll-mt-28"
     >
       <div className="shrink-0">
-        <Avatar size="sm" url={r.authorPhoto} name={replyAuthorName} />
+        <Avatar formerMemberRecord={r} size="sm" url={r.authorPhoto} name={replyAuthorName} />
       </div>
 
       <div className="min-w-0 flex-1">

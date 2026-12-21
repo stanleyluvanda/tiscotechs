@@ -157,7 +157,7 @@ export default function AccountDeletionControl({ user, stored }) {
                 <ul className="list-disc space-y-2 pl-5
                                text-sm text-slate-600">
                   <li>Your member profile and sign-in identity will be removed.</li>
-                  <li>Academic posts, comments and replies will remain attributed to Former Member.</li>
+                  <li>Academic and dashboard posts, comments and replies will remain attributed to Former Member.</li>
                   <li>Existing dashboard discussions are not deleted.</li>
                   <li>Profile media may require additional review.</li>
                   <li>Your Google or Gmail account will not be deleted.</li>
