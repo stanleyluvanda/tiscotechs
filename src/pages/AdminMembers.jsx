@@ -478,7 +478,7 @@ export default function AdminMembers() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8">
+    <div className="w-full max-w-none mx-auto px-4 lg:px-6 py-8">
       <div className="flex items-start gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">Members</h1>
@@ -596,7 +596,7 @@ export default function AdminMembers() {
 
       {/* Table */}
       <div className="mt-4 overflow-x-auto">
-        <table className="min-w-full border border-slate-200 rounded-xl overflow-hidden">
+        <table className="w-max min-w-full whitespace-nowrap border border-slate-200 rounded-xl">
           <thead className="bg-slate-50">
             <tr>
               <Th>Name</Th>
@@ -633,7 +633,7 @@ export default function AdminMembers() {
                 </Td>
                 <Td>{new Date(u.createdAt).toLocaleString()}</Td>
                 <Td>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2 whitespace-nowrap">
                     <button
                       onClick={() => alert(JSON.stringify(u.raw, null, 2))}
                       className="text-blue-600 hover:underline"
@@ -653,7 +653,7 @@ export default function AdminMembers() {
                         onClick={() => openDeletion(u)}
                         className="text-red-700 font-medium hover:underline whitespace-nowrap"
                       >
-                        {pendingDeletion(u) ? "Check deletion" : "Delete account"}
+                        {pendingDeletion(u) ? "Check status" : "Delete"}
                       </button>
                     )}
                   </div>
@@ -728,11 +728,11 @@ function Tabs({ items, value, onChange }) {
 }
 function Th({ children }) {
   return (
-    <th className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500 px-4 py-3">
+    <th className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500 px-3 py-3">
       {children}
     </th>
   );
 }
 function Td({ children, className = "" }) {
-  return <td className={`px-4 py-3 text-sm text-slate-800 ${className}`}>{children}</td>;
+  return <td className={`px-3 py-3 text-sm text-slate-800 ${className}`}>{children}</td>;
 }
