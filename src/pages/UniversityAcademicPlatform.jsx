@@ -5,6 +5,7 @@ import FormerMemberAvatar from "../components/FormerMemberAvatar";
 import { useEffect, useMemo, useRef, useState, memo, forwardRef, Fragment } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+import AcademicArchiveFeed from "../components/AcademicArchiveFeed.jsx";
 import AttachmentUploader from "../components/upload/AttachmentUploader.jsx";
 import { reportContent } from "../lib/moderationApi.js"; // adjust path
 import { uploadFileToS3 } from "../lib/uploadLambda"; // adjust path if different
@@ -1518,6 +1519,7 @@ function NotificationTray({ userId, onOpenPost }) {
 
 /* ============ Page ============ */
 export default function UniversityAcademicPlatform() {
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const navigate = useNavigate();
   const [user] = useState(() => loadActiveUser());
   // Resolve the authenticated account for ownership and Saved Posts only.
@@ -2014,7 +2016,7 @@ async function loadMorePosts() {
 useEffect(() => {
   const sentinel = loadMoreSentinelRef.current;
 
-  if (!sentinel || !nextCursor) return;
+  if (archiveOpen || !sentinel || !nextCursor) return;
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -2034,7 +2036,7 @@ useEffect(() => {
   observer.observe(sentinel);
 
   return () => observer.disconnect();
-}, [nextCursor, loadingMore]);
+}, [nextCursor, loadingMore, archiveOpen]);
 
 
 
@@ -3693,14 +3695,20 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
           {/* Sort + Search */}
           <Card>
             <div className="p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-              <div className="text-sm">Showing:</div>
-              <div className="flex items-center gap-1">
+              
+              <div className="flex flex-wrap items-center gap-1">
                 {/*{["Top", "Newest", "Answered"].map((s) => (*/}
-                {["Top", "Newest", "Answered", "Saved Posts"].map((s) => (
+                {["Top", "Answered", "Saved Posts", "Archive"].map((s) => (
                   <button
                     key={s}
                     /*onClick={() => setSort(s)}*/
                     onClick={() => {
+  if (s === "Archive") {
+    setArchiveOpen(true);
+    setShowSavedOnly(false);
+    return;
+  }
+  setArchiveOpen(false);
   if (s === "Saved Posts") {
     setShowSavedOnly((v) => !v);
     setMyOnly(false);
@@ -3713,15 +3721,16 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
                       sort === s ? "bg-blue-600 text-white border-blue-600" : "border-slate-200 hover:bg-slate-50"
                     }`}*/
                     className={`rounded-full px-3 py-1.5 text-xs border ${
-  (s === "Saved Posts" && showSavedOnly) ||
-  (s !== "Saved Posts" && sort === s)
+  (s === "Archive" && archiveOpen) ||
+  (!archiveOpen && ((s === "Saved Posts" && showSavedOnly) ||
+  (s !== "Saved Posts" && sort === s)))
     ? s === "Saved Posts"
       ? "bg-amber-500 text-white border-amber-500"
       : "bg-blue-600 text-white border-blue-600"
     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
 }`}
                   >
-                    {s}
+                    {s === "Top" ? "Current posts" : s}
                   </button>
                 ))}
               </div>
@@ -3844,12 +3853,12 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
 </div>
 
 
-              <div className="w-full sm:w-auto sm:ml-auto">
+              <div className="w-full sm:w-auto sm:ml-auto lg:ml-2 lg:flex-1 lg:min-w-[12rem]">
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Search posts…"
-                  className="w-full sm:w-72 sm:max-w-[60vw] border border-slate-200 rounded px-3 py-2 sm:py-1.5 text-sm"
+                  className="w-full sm:w-72 sm:max-w-[60vw] lg:w-full lg:max-w-none border border-slate-200 rounded px-3 py-2 sm:py-1.5 text-sm"
                 />
               </div>
             </div>
@@ -3857,6 +3866,21 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
 
           
 
+{archiveOpen ? (
+  <AcademicArchiveFeed
+    key={PLATFORM_SCOPE + ":" + uni}
+    scope={PLATFORM_SCOPE}
+    university={uni}
+    category={selectedCategory}
+    topic={selectedTopic}
+    query={q}
+    trendingTopic={activeTrendingTopic}
+    myOnly={myOnly}
+    userId={authenticatedUserId}
+    ui={{ Card, Avatar, RolePill, HTMLReadMore, AttachmentStrip, onPreview: setPreview }}
+  />
+) : (
+  <>
 <div className="-mt-4 mb-1 rounded-none sm:rounded-lg border border-blue-100 bg-blue-50 px-4 py-1.5 shadow-sm">
   {/*<div className="flex items-center justify-between text-sm sm:text-base font-bold text-blue-700">*/}
     <div className="flex items-center justify-between text-[15px] font-semibold text-slate-600">
@@ -4130,6 +4154,9 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
 
 
 
+
+  </>
+)}
 
         </section>
 

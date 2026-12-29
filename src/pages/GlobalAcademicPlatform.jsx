@@ -5,6 +5,7 @@ import FormerMemberAvatar from "../components/FormerMemberAvatar";
 import { useEffect, useMemo, useRef, useState, memo, forwardRef, Fragment } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+import AcademicArchiveFeed from "../components/AcademicArchiveFeed.jsx";
 import AttachmentUploader from "../components/upload/AttachmentUploader.jsx";
 import { reportContent } from "../lib/moderationApi.js"; // adjust p
 import { uploadFileToS3 } from "../lib/uploadLambda";
@@ -1863,6 +1864,7 @@ function RolePill({ role }) {
 
 /* ============ Page (GLOBAL) ============ */
 export default function GlobalAcademicPlatform() {
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const navigate = useNavigate();
   const [user] = useState(() => loadActiveUser());
   // Use the existing authenticated identity for post ownership only.
@@ -2103,7 +2105,7 @@ return () => {
   useEffect(() => {
     const node = loadMoreRef.current;
 
-    if (!node || !nextCursor) return;
+    if (archiveOpen || !node || !nextCursor) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -2123,7 +2125,7 @@ return () => {
     observer.observe(node);
 
     return () => observer.disconnect();
-  }, [nextCursor, loadingMore]);
+  }, [nextCursor, loadingMore, archiveOpen]);
 
 
 
@@ -4068,14 +4070,20 @@ aria-expanded={open}
             <Card>
   <div className="p-3 space-y-3 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
     <div className="flex flex-wrap items-center gap-2">
-      <div className="text-sm">Showing:</div>
+      
 
       {/*{["Top", "Newest", "Answered"].map((s) => (*/}
-      {["Top", "Newest", "Answered", "Saved Posts"].map((s) => (
+      {["Top", "Answered", "Saved Posts", "Archive"].map((s) => (
         <button
           key={s}
           /*onClick={() => setSort(s)}*/
           onClick={() => {
+  if (s === "Archive") {
+    setArchiveOpen(true);
+    setShowSavedOnly(false);
+    return;
+  }
+  setArchiveOpen(false);
   if (s === "Saved Posts") {
     setShowSavedOnly((v) => !v);
     setMyOnly(false);
@@ -4085,8 +4093,9 @@ aria-expanded={open}
   }
 }}
           className={`rounded-full px-3 py-1.5 text-xs border ${
-  (s === "Saved Posts" && showSavedOnly) ||
-  (s !== "Saved Posts" && sort === s)
+  (s === "Archive" && archiveOpen) ||
+  (!archiveOpen && ((s === "Saved Posts" && showSavedOnly) ||
+  (s !== "Saved Posts" && sort === s)))
     ? s === "Saved Posts"
       ? "bg-amber-500 text-white border-amber-500"
       : "bg-blue-600 text-white border-blue-600"
@@ -4094,7 +4103,7 @@ aria-expanded={open}
 }`}
     
         >
-          {s}
+                    {s === "Top" ? "Current posts" : s}
         </button>
       ))}
     </div>
@@ -4231,6 +4240,19 @@ aria-expanded={open}
   </div>
 </Card>
 
+{archiveOpen ? (
+  <AcademicArchiveFeed
+    key={SCOPE}
+    scope={SCOPE}
+    category={selectedCategory}
+    topic={selectedTopic}
+    query={q}
+    myOnly={myOnly}
+    userId={authenticatedUserId}
+    ui={{ Card, Avatar, RolePill, HTMLReadMore, AttachmentStrip, onPreview: setPreview }}
+  />
+) : (
+  <>
             {loading && (
               <Card>
                 <div className="p-4 text-sm text-slate-600">Loading posts…</div>
@@ -4508,6 +4530,9 @@ aria-expanded={open}
     {loadingMore ? "Loading more posts..." : ""}
   </div>
 )}
+  </>
+)}
+
   </section>
 
           {/* RIGHT rail */}

@@ -1,25 +1,65 @@
 // src/pages/AdminModeration.jsx
 import { useEffect, useMemo, useState } from "react";
 import useNoIndex from "../lib/useNoIndex";
+import { AdminAuthSession } from "../lib/adminAuthSession.js";
 
-/**
- * Admin Moderation UI (queue + filters + cursor + detail + actions)
- * - NO admin email input (email is resolved from env/adminAuth/querystring)
- * - Uses ModerationHandler:
- *    GET  /api/moderation/queue?status=open&limit=30&cursor=...&scope=...&adminEmail=...
- *    GET  /api/moderation/item?itemId=...&adminEmail=...
- *    POST /api/moderation/action  { adminEmail, action, itemId, itemType, postId, scope, adminNote, sk? }
- *
- * NOTE: Your Lambda currently requires allowlisted email (ADMIN_EMAILS).
- * Best cross-device/browser: set VITE_ADMIN_EMAIL in Amplify env vars.
- */
+/* Administrator moderation uses the existing production Admin session. */
 
-const RAW_BASE =
-  (import.meta.env.VITE_MODERATION_API_BASE &&
-    String(import.meta.env.VITE_MODERATION_API_BASE).trim()) ||
-  ""; // empty => same-origin
+const BASE = "https://eovdrymvq3.execute-api.us-east-1.amazonaws.com";
+const PRODUCTION_ADMIN_AUTH = "https://v5bljmlsm6.execute-api.us-east-1.amazonaws.com";
 
-const BASE = RAW_BASE ? RAW_BASE.replace(/\/+$/, "") : "";
+function productionModerationSession() {
+  if (import.meta.env.DEV) return null;
+  const session = AdminAuthSession.getStoredSession();
+  return session?.apiBase === PRODUCTION_ADMIN_AUTH ? session : null;
+}
+
+async function adminModerationFetch(input, options = {}) {
+  // Never send isolated local/test tokens to a production mutation API.
+  const session = productionModerationSession();
+  if (!session?.accessToken) {
+    throw new Error("Moderation requires a production Admin session.");
+  }
+  const token = session.accessToken;
+  const url = new URL(input, BASE);
+  const method = String(options.method || "GET").toUpperCase();
+  const allowed =
+    (method === "GET" && ["/api/moderation/queue", "/api/moderation/item"].includes(url.pathname)) ||
+    (method === "POST" && url.pathname === "/api/moderation/action" && !url.search);
+
+  if (!allowed || url.origin !== BASE || url.protocol !== "https:" ||
+      url.username || url.password || url.hash) {
+    throw new Error("Invalid Admin moderation API destination.");
+  }
+
+  function sameSession() {
+    const current = productionModerationSession();
+    return current?.accessToken === token &&
+      current?.profileOwnerId === session.profileOwnerId;
+  }
+  if (!sameSession()) throw new Error("Your Admin session changed.");
+
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", "Bearer " + token);
+  headers.set("Accept", "application/json");
+
+  const response = await fetch(url.toString(), {
+    method,
+    headers,
+    body: options.body,
+    signal: options.signal,
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error"
+  });
+  if (!sameSession()) throw new Error("Your Admin session changed.");
+  if (response.status === 401) {
+    AdminAuthSession.clearSession(token);
+    throw new Error("Your Admin session has expired. Please sign in again.");
+  }
+  return response;
+}
+
 
 function buildUrl(path) {
   const p = String(path || "");
@@ -43,36 +83,6 @@ async function readJson(res) {
     throw err;
   }
   return data;
-}
-
-function resolveAdminEmail() {
-  // 1) build-time env (recommended)
-  const fromEnv = (import.meta.env.VITE_ADMIN_EMAIL &&
-    String(import.meta.env.VITE_ADMIN_EMAIL).trim().toLowerCase()) || "";
-  if (fromEnv) return fromEnv;
-
-  // 2) localStorage adminAuth fallback (if you store email there)
-  try {
-    const raw = localStorage.getItem("adminAuth");
-    if (raw) {
-      const obj = JSON.parse(raw);
-      const em = String(obj?.email || obj?.adminEmail || "").trim().toLowerCase();
-      if (em) return em;
-    }
-  } catch {
-    // ignore
-  }
-
-  // 3) URL param fallback (emergency)
-  try {
-    const qs = new URLSearchParams(window.location.search);
-    const em = String(qs.get("adminEmail") || "").trim().toLowerCase();
-    if (em) return em;
-  } catch {
-    // ignore
-  }
-
-  return "";
 }
 
 function fmtTime(ts) {
@@ -112,7 +122,7 @@ export default function AdminModeration() {
   const [actionBusy, setActionBusy] = useState(false);
   const [adminNote, setAdminNote] = useState("");
 
-  const adminEmail = useMemo(() => resolveAdminEmail(), []);
+  const adminSessionAvailable = Boolean(productionModerationSession()?.accessToken);
 
   const canBack = cursorStack.length > 0;
 
@@ -126,12 +136,10 @@ export default function AdminModeration() {
       if (nextCursor) qs.set("cursor", String(nextCursor));
       if (scope && scope !== "all") qs.set("scope", scope);
 
-      // still required by Lambda (not shown in UI)
-      if (adminEmail) qs.set("adminEmail", adminEmail);
 
       const url = buildUrl(`/api/moderation/queue?${qs.toString()}`);
       const data = await readJson(
-        await fetch(url, { method: "GET", credentials: "include" })
+        await adminModerationFetch(url, { method: "GET" })
       );
 
       /*const rows = Array.isArray(data?.reports) ? data.reports : [];
@@ -181,11 +189,10 @@ setReports(rows);
     try {
       const qs = new URLSearchParams();
       qs.set("itemId", id);
-      if (adminEmail) qs.set("adminEmail", adminEmail);
 
       const url = buildUrl(`/api/moderation/item?${qs.toString()}`);
       const data = await readJson(
-        await fetch(url, { method: "GET", credentials: "include" })
+        await adminModerationFetch(url, { method: "GET" })
       );
 
       setItemReports(Array.isArray(data?.reports) ? data.reports : []);
@@ -199,10 +206,8 @@ setReports(rows);
 
   async function runAction(action) {
     if (!selected?.itemId) return;
-    if (!adminEmail) {
-      alert(
-        "Admin is not configured. Set VITE_ADMIN_EMAIL (recommended) or store email in adminAuth."
-      );
+    if (!productionModerationSession()?.accessToken) {
+      alert("Moderation requires a production Admin session.");
       return;
     }
 
@@ -212,23 +217,22 @@ setReports(rows);
       // For marketplace moderation, your ModerationHandler should branch by scope.
       // For posts/comments/replies, it uses itemType/postId/sk.
       const body = {
-        adminEmail,
         action, // publish | hide | remove | queue | dismissReports
         itemId: String(selected.itemId || "").trim(),
         itemType: String(selected.itemType || "post").trim(),
         postId: String(selected.postId || selected.itemId || "").trim(),
         scope: String(selected.scope || scope || "").trim(),
         adminNote: String(adminNote || "").trim(),
-        // sk is required for comment/reply moderation in POSTS_TABLE branch
-        sk: selected.sk || undefined,
+        // The Lambda resolves the real content key, not the report's RPT# key.
+        commentId: String(selected.commentId || "").trim(),
+        replyId: String(selected.replyId || "").trim(),
       };
 
       const url = buildUrl("/api/moderation/action");
       await readJson(
-        await fetch(url, {
+        await adminModerationFetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "include",
           body: JSON.stringify(body),
         })
       );
@@ -337,10 +341,11 @@ setReports(rows);
           </div>
         </div>
 
-        {!adminEmail ? (
+        {!adminSessionAvailable ? (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Admin is not configured. Set <b>VITE_ADMIN_EMAIL</b> (recommended) or ensure
-            <b> localStorage.adminAuth</b> contains an email. Otherwise Lambda returns “Forbidden”.
+            {import.meta.env.DEV
+              ? "Production moderation is unavailable with isolated local Admin sessions."
+              : "Sign in with your production Admin account to use moderation."}
           </div>
         ) : null}
 
