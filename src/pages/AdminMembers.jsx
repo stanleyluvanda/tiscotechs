@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import useNoIndex from "../lib/useNoIndex";
 import { AdminAuthSession } from "../lib/adminAuthSession.js";
 import LecturerVerificationCell from "../components/account/LecturerVerificationCell.jsx";
+import CommunityVerificationCell from "../components/account/CommunityVerificationCell.jsx";
 import AdminMemberDeletionDialog from "../components/account/AdminMemberDeletionDialog.jsx";
 
 /* ---------- storage helpers (kept as fallback) ---------- */
@@ -266,13 +267,18 @@ async function fetchAllMembersFromServer() {
     : Array.isArray(j) ? j : [];
 
   return users.map(u => {
-    const {lecturerVerification, ...safeUser} = u;
+    const {lecturerVerification, communityVerification, ...safeUser} = u;
     const member = normalizeUser(safeUser);
     return {
       ...member,
       lecturerVerification: safeUser.role === "lecturer" &&
         lecturerVerification?.subjectId === safeUser.supertokensUserId
         ? lecturerVerification : null,
+      communityVerification: safeUser.role === "lecturer" &&
+        !!safeUser.supertokensUserId &&
+        communityVerification?.subjectId === safeUser.supertokensUserId &&
+        communityVerification?.threshold === 10
+        ? communityVerification : null,
     };
   });
 }
@@ -318,6 +324,47 @@ async function requestLecturerReview(member, action) {
     throw new Error("Verification review could not be completed. Please try again.");
   }
   return result.verification;
+}
+
+async function requestCommunityLecturerReview(member, action) {
+  const session=productionMembersSession();
+  if (!session?.accessToken) throw membersAuthError("Please sign in as a production administrator.");
+  const record=member.communityVerification;
+  if (member.role!=="lecturer" || !record || !["revoke-community","restore-community"].includes(action) ||
+      !Number.isInteger(record.count) || typeof record.blocked!=="boolean" ||
+      record.subjectId!==member.lecturerVerification?.subjectId) {
+    throw new Error("Invalid community verification review.");
+  }
+  const token=session.accessToken;
+  const response=await fetch(MEMBERS_BASE+"/api/admin/lecturer-verification",{
+    method:"POST",
+    headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},
+    credentials:"omit",cache:"no-store",redirect:"error",
+    body:JSON.stringify({
+      action,email:member.email,subjectId:record.subjectId,
+      expectedCount:record.count,expectedBlocked:record.blocked
+    })
+  });
+  const result=await response.json().catch(()=>null);
+  const current=productionMembersSession();
+  if (current?.accessToken!==token || current?.profileOwnerId!==session.profileOwnerId) {
+    throw membersAuthError("Your Admin session changed.");
+  }
+  if (response.status===401) {
+    AdminAuthSession.clearSession(token);
+    throw membersAuthError("Your Admin session expired. Please sign in again.");
+  }
+  if (response.status===403) throw membersAuthError("Administrator access denied.",403);
+  if (response.status===409) throw new Error("The verification count changed. Refresh the Members table before reviewing.");
+  const next=result?.communityVerification;
+  const blocked=action==="revoke-community";
+  const expected=blocked?"revoked":record.count===record.threshold?"verified":"collecting";
+  if (!response.ok || result?.ok!==true || !next || next.subjectId!==record.subjectId ||
+      next.count!==record.count || next.threshold!==record.threshold ||
+      next.blocked!==blocked || next.status!==expected) {
+    throw new Error("Community verification review could not be completed. Please try again.");
+  }
+  return next;
 }
 
 /* ---------- write-back helpers (still local-only, safe) ---------- */
@@ -400,6 +447,36 @@ export default function AdminMembers() {
       setError(error.message || "Could not review the lecturer.");
     } finally {
       lecturerReviewLock.current = false;
+      setReviewingLecturer(false);
+    }
+  }
+
+  async function reviewCommunityLecturer(member, action) {
+    if (!serverBacked || lecturerReviewLock.current || pendingDeletion(member)) return;
+    const message=action==="revoke-community"
+      ? "Revoke community verification and stop new student confirmations for this lecturer? The LinkedIn badge is unaffected."
+      : "Restore community verification eligibility for this lecturer? The badge will appear if 10 confirmations remain.";
+    if (!window.confirm(message)) return;
+    lecturerReviewLock.current=true;
+    setReviewingLecturer(true);
+    setError("");
+    try {
+      const communityVerification=await requestCommunityLecturerReview(member,action);
+      setRows(previous=>previous.map(row=>
+        row.email===member.email &&
+        row.communityVerification?.subjectId===member.communityVerification?.subjectId &&
+        row.communityVerification?.count===member.communityVerification?.count &&
+        row.communityVerification?.blocked===member.communityVerification?.blocked
+          ? {...row,communityVerification}:row
+      ));
+    } catch(error) {
+      if ([401,403].includes(error?.status)) {
+        setRows([]);
+        setServerBacked(false);
+      }
+      setError(error.message || "Could not review community verification.");
+    } finally {
+      lecturerReviewLock.current=false;
       setReviewingLecturer(false);
     }
   }
@@ -742,14 +819,15 @@ export default function AdminMembers() {
               <Th>Gender</Th>
               <Th>Status</Th>
               <Th>Created</Th>
-              <Th>Lecturer verification</Th>
+              <Th>LinkedIn verification</Th>
+              <Th>Student confirmations</Th>
               <Th>Actions</Th>
             </tr>
           </thead>
           <tbody>
             {paged.length === 0 && !loading && (
               <tr>
-                <td colSpan="11" className="text-center py-8 text-slate-500">No members found.</td>
+                <td colSpan="12" className="text-center py-8 text-slate-500">No members found.</td>
               </tr>
             )}
             {paged.map((u) => (
@@ -771,6 +849,11 @@ export default function AdminMembers() {
                   <LecturerVerificationCell member={u} serverBacked={serverBacked}
                     disabled={reviewingLecturer || !!pendingDeletion(u)}
                     onReview={reviewLecturer} />
+                </Td>
+                <Td>
+                  <CommunityVerificationCell member={u} serverBacked={serverBacked}
+                    disabled={reviewingLecturer || !!pendingDeletion(u)}
+                    onReview={reviewCommunityLecturer} />
                 </Td>
                 <Td>
                   <div className="flex items-center gap-2 whitespace-nowrap">

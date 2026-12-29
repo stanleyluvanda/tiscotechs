@@ -1,4 +1,5 @@
 const verified = new Set();
+const communityVerified = new Set();
 const bindings = new Map();
 const listeners = new Map();
 const LIMIT = 10000;
@@ -34,6 +35,11 @@ export function hasVerifiedLecturerBadge(item) {
   // Require a record/author binding observed in a successful server response.
   // A browser-stored verification flag or nested author profile cannot confer a badge.
   return verified.has(subject) && bindings.get(contentId(item)) === subject;
+}
+
+export function hasCommunityVerifiedLecturerBadge(item) {
+  const subject = lecturerBadgeSubject(item);
+  return !!subject && communityVerified.has(subject) && bindings.get(contentId(item)) === subject;
 }
 
 export function subscribeLecturerBadge(subject, listener) {
@@ -92,6 +98,13 @@ export function observeLecturerBadges(data) {
     if (item.authorVerifiedLecturer) verified.add(subject);
     else verified.delete(subject);
     if (wasVerified !== verified.has(subject)) changed.add(subject);
+    // Old CloudFront entries lack the green field; do not erase a newer observation.
+    if (typeof item.authorCommunityVerifiedLecturer === "boolean") {
+      const wasCommunity = communityVerified.has(subject);
+      if (item.authorCommunityVerifiedLecturer) communityVerified.add(subject);
+      else communityVerified.delete(subject);
+      if (wasCommunity !== communityVerified.has(subject)) changed.add(subject);
+    }
   }
   // Bound the memory-only presentation cache for long dashboard sessions.
   while (bindings.size > LIMIT) {
@@ -102,6 +115,11 @@ export function observeLecturerBadges(data) {
   while (verified.size > LIMIT) {
     const oldest = verified.values().next().value;
     verified.delete(oldest);
+    changed.add(oldest);
+  }
+  while (communityVerified.size > LIMIT) {
+    const oldest = communityVerified.values().next().value;
+    communityVerified.delete(oldest);
     changed.add(oldest);
   }
   for (const subject of changed) {

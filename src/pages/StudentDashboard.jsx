@@ -1,3 +1,4 @@
+import StudentCommunityVerificationProvider, { StudentLecturerVerificationAnchor } from "../components/account/StudentCommunityVerification.jsx";
 import VerifiedLecturerBadge from "../components/account/VerifiedLecturerBadge.jsx";
 import { applyFormerMemberPresentation } from "../lib/formerMemberPresentation";
 import FormerMemberAvatar from "../components/FormerMemberAvatar";
@@ -1491,7 +1492,7 @@ const files = mergedFiles.filter((a) => {
     }
   }}
 >
-  {post.author}<VerifiedLecturerBadge record={post} />
+  {post.author}<StudentLecturerVerificationAnchor record={post} />
 </div>
 
 
@@ -5217,7 +5218,8 @@ if (showingTab === "Top") {
  
 
      return (
-    <div className="min-h-screen bg-[#f3f6fb]">
+    <StudentCommunityVerificationProvider key={String(current?.email || "") + "|" + String(current?.supertokensUserId || "")} member={current}>
+<div className="min-h-screen bg-[#f3f6fb]">
       
       {/* ⬇️ Add VerifyGate at the very top-level of the page */}
     {/*<VerifyGate email={current?.email} />*/}
@@ -6645,5 +6647,6 @@ onClick={onToggleFacultyOnly}
   }}
 />
     </div>
+</StudentCommunityVerificationProvider>
   );
 }
