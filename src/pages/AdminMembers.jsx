@@ -1,7 +1,8 @@
 // src/pages/AdminMembers.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import useNoIndex from "../lib/useNoIndex";
 import { AdminAuthSession } from "../lib/adminAuthSession.js";
+import LecturerVerificationCell from "../components/account/LecturerVerificationCell.jsx";
 import AdminMemberDeletionDialog from "../components/account/AdminMemberDeletionDialog.jsx";
 
 /* ---------- storage helpers (kept as fallback) ---------- */
@@ -264,7 +265,59 @@ async function fetchAllMembersFromServer() {
     ? j.users
     : Array.isArray(j) ? j : [];
 
-  return users.map(normalizeUser);
+  return users.map(u => {
+    const {lecturerVerification, ...safeUser} = u;
+    const member = normalizeUser(safeUser);
+    return {
+      ...member,
+      lecturerVerification: safeUser.role === "lecturer" &&
+        lecturerVerification?.subjectId === safeUser.supertokensUserId
+        ? lecturerVerification : null,
+    };
+  });
+}
+
+async function requestLecturerReview(member, action) {
+  const session = productionMembersSession();
+  if (!session?.accessToken) throw membersAuthError("Please sign in as a production administrator.");
+  const record = member.lecturerVerification;
+  if (!record || member.role !== "lecturer" || !["verify","reject","revoke"].includes(action)) {
+    throw new Error("Invalid verification review request.");
+  }
+  const token = session.accessToken;
+  const response = await fetch(MEMBERS_BASE + "/api/admin/lecturer-verification", {
+    method:"POST",
+    headers:{
+      Accept:"application/json",
+      "Content-Type":"application/json",
+      Authorization:"Bearer " + token,
+    },
+    credentials:"omit",
+    cache:"no-store",
+    redirect:"error",
+    body:JSON.stringify({
+      action, email:member.email, subjectId:record.subjectId, revision:record.revision,
+    }),
+  });
+  const result = await response.json().catch(() => null);
+  const current = productionMembersSession();
+  if (current?.accessToken !== token || current?.profileOwnerId !== session.profileOwnerId) {
+    throw membersAuthError("Your Admin session changed.");
+  }
+  if (response.status === 401) {
+    AdminAuthSession.clearSession(token);
+    throw membersAuthError("Your Admin session expired. Please sign in again.");
+  }
+  if (response.status === 403) throw membersAuthError("Administrator access denied.", 403);
+  if (response.status === 409) {
+    throw new Error("This submission or account changed. Refresh the Members table before reviewing.");
+  }
+  const expected = {verify:"verified", reject:"rejected", revoke:"revoked"}[action];
+  if (!response.ok || result?.ok !== true || result?.verification?.status !== expected ||
+      result.verification.subjectId !== record.subjectId || !result.verification.revision) {
+    throw new Error("Verification review could not be completed. Please try again.");
+  }
+  return result.verification;
 }
 
 /* ---------- write-back helpers (still local-only, safe) ---------- */
@@ -302,6 +355,8 @@ export default function AdminMembers() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [serverBacked, setServerBacked] = useState(false);
+  const [reviewingLecturer, setReviewingLecturer] = useState(false);
+  const lecturerReviewLock = useRef(false);
   const [deletionTarget, setDeletionTarget] = useState(null);
   const [deletionRequests, setDeletionRequests] = useState([]);
 
@@ -316,6 +371,38 @@ export default function AdminMembers() {
   // Pagination
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+
+  async function reviewLecturer(member, action) {
+    if (!serverBacked || lecturerReviewLock.current || pendingDeletion(member)) return;
+    const message = action === "verify"
+      ? "Confirm that the submitted LinkedIn profile establishes this member as a lecturer."
+      : action === "reject"
+        ? "Reject this verification submission? The lecturer may submit again."
+        : "Revoke verified lecturer status? The verification badge will be removed.";
+    if (!window.confirm(message)) return;
+    lecturerReviewLock.current = true;
+    setReviewingLecturer(true);
+    setError("");
+    try {
+      const verification = await requestLecturerReview(member, action);
+      // Update just the reviewed row. Do not fetch the entire Members list again.
+      setRows(previous => previous.map(row =>
+        row.email === member.email &&
+        row.lecturerVerification?.subjectId === member.lecturerVerification?.subjectId &&
+        row.lecturerVerification?.revision === member.lecturerVerification?.revision
+          ? {...row, lecturerVerification:verification} : row
+      ));
+    } catch (error) {
+      if ([401,403].includes(error?.status)) {
+        setRows([]);
+        setServerBacked(false);
+      }
+      setError(error.message || "Could not review the lecturer.");
+    } finally {
+      lecturerReviewLock.current = false;
+      setReviewingLecturer(false);
+    }
+  }
 
   async function load() {
     setError("");
@@ -655,13 +742,14 @@ export default function AdminMembers() {
               <Th>Gender</Th>
               <Th>Status</Th>
               <Th>Created</Th>
+              <Th>Lecturer verification</Th>
               <Th>Actions</Th>
             </tr>
           </thead>
           <tbody>
             {paged.length === 0 && !loading && (
               <tr>
-                <td colSpan="10" className="text-center py-8 text-slate-500">No members found.</td>
+                <td colSpan="11" className="text-center py-8 text-slate-500">No members found.</td>
               </tr>
             )}
             {paged.map((u) => (
@@ -679,6 +767,11 @@ export default function AdminMembers() {
                   </span>
                 </Td>
                 <Td>{new Date(u.createdAt).toLocaleString()}</Td>
+                <Td>
+                  <LecturerVerificationCell member={u} serverBacked={serverBacked}
+                    disabled={reviewingLecturer || !!pendingDeletion(u)}
+                    onReview={reviewLecturer} />
+                </Td>
                 <Td>
                   <div className="flex items-center gap-2 whitespace-nowrap">
                     <button

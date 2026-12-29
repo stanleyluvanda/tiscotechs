@@ -1,3 +1,4 @@
+import VerifiedLecturerBadge from "../components/account/VerifiedLecturerBadge.jsx";
 import { formerMemberFields, formerMemberAuthorFields } from "../lib/formerMemberPresentation";
 import FormerMemberAvatar from "../components/FormerMemberAvatar";
 // src/pages/UniversityAcademicPlatform.jsx
@@ -3044,7 +3045,7 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
         <span className="font-semibold text-slate-900 text-sm">
           {formatDisplayName(a.author, a.authorTitle)}
         </span>
-        <RolePill role={a.authorRole} title={a.authorTitle} />
+        <VerifiedLecturerBadge record={a} /><RolePill role={a.authorRole} title={a.authorTitle} />
         <span className="text-slate-300">•</span>
         <span className="text-xs text-slate-600">{a.authorProgram || "Program"}</span>
         <span className="text-slate-300">•</span>
@@ -3142,7 +3143,7 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
                 <span className="font-semibold text-slate-900 text-sm">
                   {formatDisplayName(r.author, r.authorTitle)}
                 </span>
-                <RolePill role={r.authorRole} title={r.authorTitle} />
+                <VerifiedLecturerBadge record={r} /><RolePill role={r.authorRole} title={r.authorTitle} />
                 <span className="text-slate-300">•</span>
                 <span className="text-xs text-slate-600">{r.authorProgram || "Program"}</span>
                 <span className="text-slate-300">•</span>
@@ -3987,7 +3988,7 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
         {formatDisplayName(post.author?.name, post.author?.title)}
       </span>
 
-      <RolePill role={post.role} title={post.author?.title} />
+      <VerifiedLecturerBadge record={post} /><RolePill role={post.role} title={post.author?.title} />
 
       <span className="text-slate-300">•</span>
 

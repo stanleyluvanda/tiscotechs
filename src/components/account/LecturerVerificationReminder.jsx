@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from "react";
+import { canonicalLinkedInProfile, requestLecturerVerification } from "../../lib/lecturerVerificationApi.js";
+
+const DISMISS_MS = 24 * 60 * 60 * 1000;
+const storageKey = id => "scholars:lecturer-verification-reminder:" + id;
+
+function snoozed(id) {
+  try { return Number(localStorage.getItem(storageKey(id)) || 0) > Date.now(); }
+  catch { return false; }
+}
+
+function snooze(id) {
+  try { localStorage.setItem(storageKey(id), String(Date.now() + DISMISS_MS)); }
+  catch {}
+}
+
+export default function LecturerVerificationReminder({ accountEmail }) {
+  const [prompt, setPrompt] = useState(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submission = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setPrompt(null);
+    setUrl("");
+    setBusy(false);
+    setError("");
+    if (accountEmail) {
+      requestLecturerVerification("status", {signal:controller.signal})
+        .then(({subjectId, status}) => {
+          if (controller.signal.aborted || !status.eligible || snoozed(subjectId)) return;
+          if (!["unverified", "rejected", "revoked"].includes(status.status)) return;
+          setPrompt({subjectId, status:status.status, accountEmail});
+          setUrl(status.linkedinUrl || "");
+        })
+        .catch(() => {
+          // Verification is optional to access the dashboard. An API outage,
+          // expired session, or not-yet-deployed endpoint must never block it.
+        });
+    }
+    return () => {
+      controller.abort();
+      submission.current?.abort();
+      submission.current = null;
+    };
+  }, [accountEmail]);
+
+  function dismiss() {
+    if (busy) return;
+    if (prompt?.status !== "pending") snooze(prompt.subjectId);
+    setPrompt(null);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!prompt || prompt.accountEmail !== accountEmail || submission.current) return;
+    const linkedinUrl = canonicalLinkedInProfile(url);
+    if (!linkedinUrl) {
+      setError("Enter your LinkedIn personal profile URL, beginning with https://www.linkedin.com/in/.");
+      return;
+    }
+    const controller = new AbortController();
+    submission.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await requestLecturerVerification("submit", {
+        linkedinUrl, subjectId:prompt.subjectId, signal:controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (result.status.status !== "pending") throw new Error("Verification was not submitted. Please reopen your dashboard.");
+      setPrompt(previous => previous ? {...previous, status:"pending"} : null);
+      try { localStorage.removeItem(storageKey(prompt.subjectId)); } catch {}
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err.message || "Please try again later.");
+    } finally {
+      if (submission.current === controller) {
+        submission.current = null;
+        if (!controller.signal.aborted) setBusy(false);
+      }
+    }
+  }
+
+  if (!prompt || prompt.accountEmail !== accountEmail) return null;
+  const pending = prompt.status === "pending";
+  return (
+    <section role="dialog" aria-modal="false" aria-labelledby="lecturer-verification-title"
+      className="fixed bottom-20 right-4 z-[70] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl sm:right-6">
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="lecturer-verification-title" className="text-lg font-semibold text-slate-900">
+          {pending ? "Verification submitted" : "Verify your lecturer profile"}
+        </h2>
+        <button type="button" disabled={busy} onClick={dismiss}
+          aria-label="Close lecturer verification"
+          className="rounded-full px-2 text-xl leading-none text-slate-500 hover:bg-slate-100 disabled:opacity-50">×</button>
+      </div>
+      {pending ? (
+        <>
+          <p className="mt-3 text-sm text-slate-700">
+            Your LinkedIn profile is pending administrator review. You can continue using ScholarsKnowledge as usual.
+          </p>
+          <button type="button" onClick={dismiss} className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Done</button>
+        </>
+      ) : (
+        <form onSubmit={submit} className="mt-3 space-y-3">
+          <p className="text-sm text-slate-700">
+            {prompt.status === "rejected" || prompt.status === "revoked"
+              ? "Your lecturer status could not be confirmed. You may submit an updated LinkedIn profile for review."
+              : "Share your LinkedIn profile so an administrator can confirm your university or college teaching role."}
+          </p>
+          <p className="text-xs text-slate-500">Your link is only shared with authorized administrators. Verification does not interrupt your access.</p>
+          <label htmlFor="lecturer-linkedin-url" className="block text-sm font-medium text-slate-700">LinkedIn profile link</label>
+          <input id="lecturer-linkedin-url" type="url" required maxLength={500} value={url}
+            onChange={event => setUrl(event.target.value)} disabled={busy}
+            placeholder="https://www.linkedin.com/in/your-name/"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
+          <p className="text-xs text-slate-500">Open your LinkedIn profile and copy its address from your browser.</p>
+          {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button type="button" disabled={busy} onClick={dismiss} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 disabled:opacity-50">Not now</button>
+            <button type="submit" disabled={busy || !url.trim()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {busy ? "Submitting…" : "Submit for verification"}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import { observeLecturerBadges } from "./lecturerBadgeStore.js";
 import { applyFormerMemberPresentation } from "./formerMemberPresentation";
 // src/lib/postsApi.js
 import { ScholarsAuthSession } from "./scholarsAuthSession";
@@ -163,6 +164,10 @@ async function doJsonFetch(pathOrUrl, options = {}) {
     throw err;
   }
 
+  // Record server-confirmed badges from the same cached public response.
+  if (method === "GET" && /(?:^|\/)posts(?:\/(?:thread|comments|replies))?$/.test(pathname)) {
+    observeLecturerBadges(parsed);
+  }
   return parsed;
 }
 

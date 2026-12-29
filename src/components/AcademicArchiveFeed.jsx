@@ -1,3 +1,4 @@
+import VerifiedLecturerBadge from "./account/VerifiedLecturerBadge.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchPostsPage, fetchCommentsPage, fetchRepliesPage } from "../lib/postsApi.js";
 
@@ -161,6 +162,7 @@ function Header({ item, ui }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold text-slate-900">{displayName}</span>
+          <VerifiedLecturerBadge record={item} hidden={former} />
           {!former && <RolePill role={item.authorRole || item.role || item.authorType} title={title} />}
           <time className="text-xs text-slate-500">{Number.isFinite(created.getTime()) ? created.toLocaleDateString() : ""}</time>
         </div>

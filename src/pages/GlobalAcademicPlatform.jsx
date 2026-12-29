@@ -1,3 +1,4 @@
+import VerifiedLecturerBadge from "../components/account/VerifiedLecturerBadge.jsx";
 import { formerMemberFields, applyFormerMemberPresentation } from "../lib/formerMemberPresentation";
 import FormerMemberAvatar from "../components/FormerMemberAvatar";
 // src/pages/GlobalAcademicPlatform.jsx
@@ -3368,7 +3369,7 @@ aria-expanded={open}
                     <span className="text-sm font-semibold text-slate-900">
                       {nameWithTitle(a.author, a.authorTitle)}
                     </span>
-                    <RolePill role={a.authorRole || a.role} />
+                    <VerifiedLecturerBadge record={a} /><RolePill role={a.authorRole || a.role} />
 
                     <span className="text-[11px] text-slate-500">
                       <AuthorMeta
@@ -3504,7 +3505,7 @@ aria-expanded={open}
                             <span className="text-sm font-semibold text-slate-900">
                               {nameWithTitle(r.author, r.authorTitle)}
                             </span>
-                            <RolePill role={r.authorRole || r.role} />
+                            <VerifiedLecturerBadge record={r} /><RolePill role={r.authorRole || r.role} />
 
                             <span className="text-[11px] text-slate-500">
                               <AuthorMeta
@@ -4362,7 +4363,7 @@ aria-expanded={open}
                     <div className="min-w-0">
                       <div className="text-sm text-slate-500">
                         {/*<span className="font-semibold text-slate-900">{nameWithTitle(post.author?.name, post.author?.title)}</span>*/}
-                        <span className="font-semibold text-slate-900">{nameWithTitle(post.author?.name, post.author?.title)}<RolePill role={post.role} /></span>
+                        <span className="font-semibold text-slate-900">{nameWithTitle(post.author?.name, post.author?.title)}<VerifiedLecturerBadge record={post} /><RolePill role={post.role} /></span>
                         <AuthorMeta
                           program={post.author?.program}
                           university={post.author?.university}

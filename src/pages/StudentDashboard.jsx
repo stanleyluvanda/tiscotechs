@@ -1,3 +1,4 @@
+import VerifiedLecturerBadge from "../components/account/VerifiedLecturerBadge.jsx";
 import { applyFormerMemberPresentation } from "../lib/formerMemberPresentation";
 import FormerMemberAvatar from "../components/FormerMemberAvatar";
 import { useAccountDeletionSignOut } from "../components/account/AccountDeletionCompletion.jsx";
@@ -1012,7 +1013,7 @@ function CommentThread({comment,readOnly,onAddReply,onOpenLightbox,onOpenReplies
         <div className="flex-1">
           {/*<div className="font-medium text-slate-800">{comment.author}</div>
           <div className="text-xs text-slate-500 mb-1">{comment.authorProgram||""}</div>*/}
-          <div className="font-bold text-slate-900">{comment.author}</div>
+          <div className="font-bold text-slate-900">{comment.author}<VerifiedLecturerBadge record={comment} /></div>
 
 {(comment?.authorProgram || comment?.createdAt) ? (
   <div className="text-xs font-bold text-blue-800 mb-1">
@@ -1087,7 +1088,7 @@ const replies = Array.isArray(comment.replies) ? comment.replies : [];
 >
           <Avatar formerMemberRecord={r} size="sm" url={r?.authorPhoto} name={r?.author} />
           <div>
-            <div className="font-bold text-slate-900">{r?.author}</div>
+            <div className="font-bold text-slate-900">{r?.author}<VerifiedLecturerBadge record={r} /></div>
 
 {(r?.authorProgram || r?.createdAt) ? (
   <div className="text-xs font-bold text-blue-800 mb-1">
@@ -1490,7 +1491,7 @@ const files = mergedFiles.filter((a) => {
     }
   }}
 >
-  {post.author}
+  {post.author}<VerifiedLecturerBadge record={post} />
 </div>
 
 

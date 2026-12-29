@@ -1,3 +1,5 @@
+import { observeLecturerBadges } from "../lib/lecturerBadgeStore.js";
+import VerifiedLecturerBadge from "../components/account/VerifiedLecturerBadge.jsx";
 import FormerMemberAvatar from "../components/FormerMemberAvatar";
 import { useAccountDeletionSignOut } from "../components/account/AccountDeletionCompletion.jsx";
 import { shouldUseOwnedProfileMedia, uploadAndClaimProfileMedia } from "../lib/profileMediaApi";
@@ -12,6 +14,7 @@ import {
 import { computeUnreadForLecturer } from "../lib/contactStore";
 import AccountSecurityCard from "../components/account/AccountSecurityCard.jsx";
 import VerifyGate from "../components/VerifyGate";
+import LecturerVerificationReminder from "../components/account/LecturerVerificationReminder.jsx";
 import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
 // ⬇️ NEW import
 import AttachmentUploader from "../components/upload/AttachmentUploader.jsx";
@@ -247,6 +250,7 @@ async function fetchLecturerPostsFromServer({
     }
 
     const data = await res.json().catch(() => ({}));
+    observeLecturerBadges(data);
 
     return {
       posts: Array.isArray(data?.posts) ? data.posts : [],
@@ -4587,6 +4591,7 @@ async function clearNotificationsServerBacked() {
     {current?.authProvider !== "supertokens-google" && (
   <VerifyGate email={current?.email} />
 )}
+  <LecturerVerificationReminder accountEmail={current?.email} />
 {/* Lecturer dashboard announcement strip */}
 <div
   className="w-full h-[28px] bg-[#0F766E]"
@@ -6516,7 +6521,7 @@ function PostCard({post,readOnly,onToggleLike,onAddComment,onAddReply,onDelete,o
         post.authorName || post.author || "",
         post.authorTitle || post.title || "",
         post.authorName || post.author || ""
-      )}
+      )}<VerifiedLecturerBadge record={post} />
     </div>
 
     {/*<div className="text-xs text-slate-500">
@@ -7074,7 +7079,7 @@ function CommentThread({ comment, readOnly, onAddReply, onOpenReplies,onLoadMore
         </div>
         <div className="text-xs text-slate-500 mb-1">{comment.authorProgram || ""}</div>*/}
         <div className="font-bold text-slate-900">
-  {displayWithTitle(commentAuthorName, "", commentAuthorName)}
+  {displayWithTitle(commentAuthorName, "", commentAuthorName)}<VerifiedLecturerBadge record={comment} />
 </div>
 
 {/*{comment.authorProgram ? (
@@ -7196,7 +7201,7 @@ function CommentThread({ comment, readOnly, onAddReply, onOpenReplies,onLoadMore
 
       <div className="min-w-0 flex-1">
         <div className="font-bold text-slate-900">
-          {displayWithTitle(replyAuthorName, "", replyAuthorName)}
+          {displayWithTitle(replyAuthorName, "", replyAuthorName)}<VerifiedLecturerBadge record={r} />
         </div>
 
 {(r?.authorProgram || r?.createdAt) ? (
