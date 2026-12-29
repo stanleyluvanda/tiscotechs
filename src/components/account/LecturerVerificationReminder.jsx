@@ -90,7 +90,16 @@ export default function LecturerVerificationReminder({ accountEmail }) {
       className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
       <div className="flex items-start justify-between gap-3">
         <h2 id="lecturer-verification-title" className="text-lg font-semibold text-slate-900">
-          {pending ? "Verification submitted" : "Verify your lecturer profile"}
+          {pending ? "Verification submitted" : (
+    <>
+      <span className="block text-base font-semibold text-blue-800">
+        Help us keep ScholarsKnowledge safe and trusted
+      </span>
+      <span className="block mt-2">
+        Verify your lecturer profile
+      </span>
+    </>
+  )}
         </h2>
         <button type="button" disabled={busy} onClick={dismiss}
           aria-label="Close lecturer verification"
@@ -108,9 +117,9 @@ export default function LecturerVerificationReminder({ accountEmail }) {
           <p className="text-sm text-slate-700">
             {prompt.status === "rejected" || prompt.status === "revoked"
               ? "Your lecturer status could not be confirmed. You may submit an updated LinkedIn profile for review."
-              : "Share your LinkedIn profile so an administrator can confirm your university or college teaching role."}
+              : "Share your public LinkedIn profile so an administrator can confirm your academic affiliation and teaching role and verify your ScholarsKnowledge lecturer account."}
           </p>
-          <p className="text-xs text-slate-500">Your link is only shared with authorized administrators. Verification does not interrupt your access.</p>
+          <p className="text-xs text-slate-500">Your link will only be shared with authorized administrators and used solely for verification purposes. Verification does not interrupt your access to the platform.</p>
           <label htmlFor="lecturer-linkedin-url" className="block text-sm font-medium text-slate-700">LinkedIn profile link</label>
           <input id="lecturer-linkedin-url" type="url" required maxLength={500} value={url}
             onChange={event => setUrl(event.target.value)} disabled={busy}
