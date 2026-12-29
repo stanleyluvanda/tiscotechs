@@ -1,6 +1,7 @@
 // src/pages/AdminMembers.jsx
 import { useEffect, useMemo, useState } from "react";
 import useNoIndex from "../lib/useNoIndex";
+import { AdminAuthSession } from "../lib/adminAuthSession.js";
 import AdminMemberDeletionDialog from "../components/account/AdminMemberDeletionDialog.jsx";
 
 /* ---------- storage helpers (kept as fallback) ---------- */
@@ -188,39 +189,81 @@ function apiBase() {
 }
 
 
-// Optional admin auth token (only if you already use it)
-function getAdminAuthHeaders() {
-  // If you don’t use tokens, this returns empty headers and still works.
-  const token =
-    sessionStorage.getItem("adminToken") ||
-    localStorage.getItem("adminToken") ||
-    "";
-  return token ? { Authorization: `Bearer ${token}` } : {};
+
+const MEMBERS_BASE =
+  "https://izhwiz3a17.execute-api.us-east-1.amazonaws.com";
+
+const PRODUCTION_ADMIN_AUTH =
+  "https://v5bljmlsm6.execute-api.us-east-1.amazonaws.com";
+
+function productionMembersSession() {
+  if (import.meta.env.DEV) return null;
+
+  const session = AdminAuthSession.getStoredSession();
+
+  return session?.apiBase === PRODUCTION_ADMIN_AUTH
+    ? session
+    : null;
+}
+
+function membersAuthError(message, status = 401) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
 }
 
 async function fetchAllMembersFromServer() {
-  const BASE = apiBase();
+  const session = productionMembersSession();
 
-  // ✅ FIX: use the real DynamoDB-backed endpoint you just added and tested
-  /*const r = await fetch(`${BASE}/api/admin/members`, {*/
-  const r = await fetch(`${BASE}/api/admin/members`, {
-    method: "GET",
-    headers: {
-      "content-type": "application/json",
-      ...getAdminAuthHeaders(),
-    },
-  });
-
-  const j = await r.json().catch(() => null);
-  if (!r.ok || !j || j.ok === false) {
-    const msg = j?.error || `HTTP ${r.status}`;
-    throw new Error(msg);
+  if (!session?.accessToken) {
+    throw membersAuthError(
+      "Members retrieval requires a production Admin session."
+    );
   }
 
-  // ✅ supports both { users:[...] } or raw array (defensive)
-  const users = Array.isArray(j?.users) ? j.users : Array.isArray(j) ? j : [];
+  const token = session.accessToken;
 
-  if (!Array.isArray(users)) return [];
+  const r = await fetch(MEMBERS_BASE + "/api/admin/members", {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: "Bearer " + token
+    },
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error"
+  });
+
+  const current = productionMembersSession();
+
+  if (
+    current?.accessToken !== token ||
+    current?.profileOwnerId !== session.profileOwnerId
+  ) {
+    throw membersAuthError("Your Admin session changed.");
+  }
+
+  if (r.status === 401) {
+    AdminAuthSession.clearSession(token);
+    throw membersAuthError(
+      "Your Admin session has expired. Please sign in again."
+    );
+  }
+
+  if (r.status === 403) {
+    throw membersAuthError("Administrator access denied.", 403);
+  }
+
+  const j = await r.json().catch(() => null);
+
+  if (!r.ok || !j || j.ok === false) {
+    throw new Error(j?.error || "Could not load members");
+  }
+
+  const users = Array.isArray(j?.users)
+    ? j.users
+    : Array.isArray(j) ? j : [];
+
   return users.map(normalizeUser);
 }
 
@@ -283,9 +326,13 @@ export default function AdminMembers() {
       setRows(remote);
       setServerBacked(true);
     } catch (e) {
-      console.warn("[AdminMembers] remote fetch failed, falling back to localStorage:", e);
-      setError("Could not load members from server. Showing local-only data (this device/browser) as fallback.");
-      setRows(readAllUsersFromStorageFallback());
+      if ([401, 403].includes(e?.status)) {
+        setRows([]);
+        setError(e.message);
+      } else {
+        setError("Could not load members from server. Showing local-only data (this device/browser) as fallback.");
+        setRows(readAllUsersFromStorageFallback());
+      }
     } finally {
       setLoading(false);
     }
