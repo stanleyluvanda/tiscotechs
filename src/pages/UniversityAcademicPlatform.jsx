@@ -3706,6 +3706,11 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
   if (s === "Archive") {
     setArchiveOpen(true);
     setShowSavedOnly(false);
+    setSelectedCategory("All");
+    setSelectedTopic("All");
+    setMyOnly(false);
+    setQ("");
+    setActiveTrendingTopic("");
     return;
   }
   setArchiveOpen(false);
@@ -3877,7 +3882,18 @@ className="inline-flex items-center gap-2 text-[#65676b] hover:text-blue-700 tra
     trendingTopic={activeTrendingTopic}
     myOnly={myOnly}
     userId={authenticatedUserId}
-    ui={{ Card, Avatar, RolePill, HTMLReadMore, AttachmentStrip, onPreview: setPreview }}
+    ui={{
+      Card, Avatar, RolePill, HTMLReadMore,
+      AttachmentStrip, onPreview: setPreview,
+      getTopicIcon,
+      onFilterTopic: (category, topic) => {
+        setMyOnly(false);
+        setActiveTrendingTopic("");
+        setSelectedCategory(category || "All");
+        setSelectedTopic(topic || "All");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }}
   />
 ) : (
   <>

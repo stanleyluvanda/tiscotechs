@@ -224,8 +224,25 @@ function ArchivePost({ post, ui }) {
       <div className="p-3 sm:p-4">
         <Header item={post} ui={ui} />
         <div className="my-2 flex flex-wrap justify-center gap-2">
-          {[post.category, post.topic].filter(Boolean).map((value, i) =>
-            <span key={i} className="rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">{value}</span>
+          {post.category && (
+            <button
+              type="button"
+              onClick={() => ui.onFilterTopic(post.category, "All")}
+              className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100 hover:underline"
+            >
+              <span>{ui.getTopicIcon(post.category)}</span>
+              <span>{post.category}</span>
+            </button>
+          )}
+
+          {post.topic && (
+            <button
+              type="button"
+              onClick={() => ui.onFilterTopic(post.category, post.topic)}
+              className="rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100 hover:underline"
+            >
+              {post.topic}
+            </button>
           )}
         </div>
         <h3 className="text-lg font-semibold text-slate-900">{post.title || "(No title)"}</h3>
@@ -265,10 +282,74 @@ export default function AcademicArchiveFeed({ scope, university, category, topic
     .filter(p => !needle || [p.title, p.bodyHtml, p.html, p.text].some(v => String(v || "").toLowerCase().includes(needle)))
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
 
+  const archiveTopicLabel =
+    trendingTopic ||
+    (topic !== "All"
+      ? topic
+      : category !== "All"
+        ? category
+        : "All Topics/Fields");
+
+  const archiveCommentTotal = visible.reduce(
+    (sum, p) => sum + Math.max(
+      0,
+      Number(p.threadItemCount) || 0,
+      (Number(p.commentCount) || Number(p.commentsCount) || 0) +
+        (Number(p.replyCount) || 0),
+      Array.isArray(p.comments) ? p.comments.length : 0
+    ), 0
+  );
+
   return (
-    <div className="min-w-0 space-y-3">
-      <div className="rounded-none border border-blue-100 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm sm:rounded-lg">
-        Previous posts
+    <div className="min-w-0 flex flex-col gap-3">
+      <div className="-mb-2 rounded-none sm:rounded-lg border border-blue-100 bg-blue-50 px-4 py-1.5 shadow-sm">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[110px_1fr_110px] items-center gap-2">
+
+          <div className="text-left text-xs sm:text-sm font-semibold text-slate-600 whitespace-nowrap">
+            Posts ({visible.length})
+          </div>
+
+          <div className="flex items-center justify-center gap-2 min-w-0 text-sm sm:text-base font-bold text-blue-700">
+            <span aria-hidden="true">
+              {category !== "All"
+                ? ui.getTopicIcon(category)
+                : "📚"}
+            </span>
+            <span className="truncate">
+              {archiveTopicLabel}
+            </span>
+          </div>
+
+          <div
+            className="inline-flex items-center justify-end gap-1 text-xs sm:text-sm font-semibold text-slate-600"
+            title="Total comments and replies in loaded posts"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-[#65676b]"
+              aria-hidden="true"
+            >
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8
+                8.5 8.5 0 0 1-7.6 4.7
+                8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7
+                a8.38 8.38 0 0 1-.9-3.8
+                8.5 8.5 0 0 1 4.7-7.6
+                8.38 8.38 0 0 1 3.8-.9h.5
+                a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+            <span className="sr-only">Total comments: </span>
+            <span>{archiveCommentTotal}</span>
+          </div>
+
+        </div>
       </div>
       {visible.map(post => <ArchivePost key={post.id} post={post} ui={ui} />)}
       {page.loaded && !visible.length && !page.error && (

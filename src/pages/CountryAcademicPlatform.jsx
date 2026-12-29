@@ -4578,6 +4578,11 @@ aria-expanded={open}
   if (s === "Archive") {
     setArchiveOpen(true);
     setShowSavedOnly(false);
+    setSelectedCategory("All");
+    setSelectedTopic("All");
+    setMyOnly(false);
+    setQ("");
+    setActiveTrendingTopic("");
     return;
   }
   setArchiveOpen(false);
@@ -4748,7 +4753,18 @@ aria-expanded={open}
     trendingTopic={activeTrendingTopic}
     myOnly={myOnly}
     userId={authenticatedUserId}
-    ui={{ Card, Avatar, RolePill, HTMLReadMore, AttachmentStrip, onPreview: setPreview }}
+    ui={{
+      Card, Avatar, RolePill, HTMLReadMore,
+      AttachmentStrip, onPreview: setPreview,
+      getTopicIcon,
+      onFilterTopic: (category, topic) => {
+        setMyOnly(false);
+        setActiveTrendingTopic("");
+        setSelectedCategory(category || "All");
+        setSelectedTopic(topic || "All");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }}
   />
 ) : (
   <>
