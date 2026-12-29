@@ -87,7 +87,7 @@ export default function LecturerVerificationReminder({ accountEmail }) {
   const pending = prompt.status === "pending";
   return (
     <section role="dialog" aria-modal="false" aria-labelledby="lecturer-verification-title"
-      className="fixed bottom-20 right-4 z-[70] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl sm:right-6">
+      className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
       <div className="flex items-start justify-between gap-3">
         <h2 id="lecturer-verification-title" className="text-lg font-semibold text-slate-900">
           {pending ? "Verification submitted" : "Verify your lecturer profile"}
