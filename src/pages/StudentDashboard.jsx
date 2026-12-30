@@ -1,3 +1,4 @@
+import { saveStudentAcademicProfile, studentAcademicProfileSubject } from "../lib/studentAcademicProfileApi.js";
 import StudentCommunityVerificationProvider, { StudentLecturerVerificationAnchor } from "../components/account/StudentCommunityVerification.jsx";
 import VerifiedLecturerBadge from "../components/account/VerifiedLecturerBadge.jsx";
 import { applyFormerMemberPresentation } from "../lib/formerMemberPresentation";
@@ -2338,6 +2339,9 @@ export default function StudentDashboard() {
     merged.countryCode = ensureCountryCode(merged.country, merged.countryCode);
     return merged;
   });
+  const meLatestUser=useRef(user);
+  meLatestUser.current=user;
+
 
    // ✅ ADD THIS RIGHT HERE (after user exists)
   const scopeKey =
@@ -2419,13 +2423,17 @@ export default function StudentDashboard() {
         const remote = await fetchMyProfileFromServer();
         if (cancelled || !remote) return;
 
-        // Only merge profile fields we care about (avoid disturbing other local logic)
+        // Keep newer academic settings if the initial media response arrives late.
+        const latest = meLatestUser.current;
+        const account = value => String(value?.email || "").trim().toLowerCase();
+        if (!latest || account(latest) !== account(user)) return;
         const merged = {
-          ...user,
-          bannerUrl: remote.bannerUrl ?? user.bannerUrl,
-          photoUrl: remote.photoUrl ?? user.photoUrl,
+          ...latest,
+          bannerUrl: latest.bannerUrl === user.bannerUrl ? (remote.bannerUrl ?? latest.bannerUrl) : latest.bannerUrl,
+          photoUrl: latest.photoUrl === user.photoUrl ? (remote.photoUrl ?? latest.photoUrl) : latest.photoUrl,
         };
 
+        meLatestUser.current=merged;
         setUser(merged);
         saveAndBroadcastUser(merged);
       } catch (e) {
@@ -5143,13 +5151,61 @@ if (showingTab === "Top") {
 
   const [editProgram,setEditProgram]=useState(user.program);
   const [editYear,setEditYear]=useState(user.year);
-  const applyMeUpdates = ()=>{
-    const next = { ...user, name: editName.trim() || user.name, program: editProgram, year: editYear };
-    next.country = normalizeCountry(next.country||"");
-    next.countryCode = ensureCountryCode(next.country, next.countryCode);
-    setUser(next);
-    saveAndBroadcastUser(next);
+  const [meSaving,setMeSaving]=useState(false);
+  const [meSaveError,setMeSaveError]=useState("");
+  const meSaveRequest=useRef(null);
+  useEffect(()=>()=>meSaveRequest.current?.abort(),[]);
 
+  const applyMeUpdates = async ()=>{
+    if (meSaveRequest.current) return;
+    setMeSaveError("");
+    const name=String(editName || "").trim() || String(user.name || "").trim();
+    if (!availablePrograms.includes(editProgram) || !YEARS.includes(editYear)) {
+      setMeSaveError("Please select a valid academic program and year of study.");
+      return;
+    }
+    const subjectId=studentAcademicProfileSubject(current) || studentAcademicProfileSubject(user);
+    const accountEmail=String(current?.email || user?.email || "").trim().toLowerCase();
+    if (!subjectId || !accountEmail || (user?.email && String(user.email).trim().toLowerCase()!==accountEmail)) {
+      setMeSaveError("Your session changed. Please sign in again.");
+      return;
+    }
+    const controller=new AbortController();
+    meSaveRequest.current=controller;
+    setMeSaving(true);
+    try {
+      const saved=await saveStudentAcademicProfile({
+        subjectId,name,program:editProgram,year:editYear,signal:controller.signal
+      });
+      if (controller.signal.aborted) return;
+      const latest=meLatestUser.current;
+      if (String(latest?.email || accountEmail).trim().toLowerCase()!==accountEmail) return;
+      const next={...latest,...saved};
+      if (latest.profile && typeof latest.profile==="object" && !Array.isArray(latest.profile)) {
+        next.profile={...latest.profile,...saved};
+      }
+      // Preserve the existing local normalization and audience-change logic.
+      next.country=normalizeCountry(next.country||"");
+      next.countryCode=ensureCountryCode(next.country,next.countryCode);
+      meLatestUser.current=next;
+      setUser(next);
+      try {
+        saveAndBroadcastUser(next);
+      } catch {
+        setMeSaveError("Saved on the server. Please refresh to sync this device.");
+        return;
+      }
+      setMeOpen(false);
+    } catch(err) {
+      if (!controller.signal.aborted) {
+        setMeSaveError(err?.message || "Could not save your profile. Please try again.");
+      }
+    } finally {
+      if (meSaveRequest.current===controller) {
+        meSaveRequest.current=null;
+        if (!controller.signal.aborted) setMeSaving(false);
+      }
+    }
   };
 
   useEffect(() => {
@@ -5291,9 +5347,12 @@ if (showingTab === "Top") {
                         {YEARS.map((y) => (<option key={y} value={y}>{y}</option>))}
                       </select>
                     </label>
+                    {meSaveError && (
+                      <p role="alert" className="text-xs text-red-700">{meSaveError}</p>
+                    )}
                     <div className="flex justify-end gap-2">
-                      <button className="text-sm rounded border border-slate-100 px-3 py-1" onClick={()=>setMeOpen(false)}>Cancel</button>
-                      <button className="text-sm rounded bg-blue-600 text-white px-3 py-1" onClick={()=>{ applyMeUpdates(); setMeOpen(false); }}>Save</button>
+                      <button disabled={meSaving} className="text-sm rounded border border-slate-100 px-3 py-1 disabled:opacity-60" onClick={()=>{setMeSaveError("");setMeOpen(false);}}>Cancel</button>
+                      <button disabled={meSaving} className="text-sm rounded bg-blue-600 text-white px-3 py-1 disabled:opacity-60" onClick={applyMeUpdates}>{meSaving?"Saving…":"Save"}</button>
                     </div>
 
                     <hr className="my-3" />
