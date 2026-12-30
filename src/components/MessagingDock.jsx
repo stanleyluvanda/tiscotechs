@@ -8,6 +8,9 @@ import {
   sendMessage,
   heartbeatPresence,
   getPresence,
+  messagingSessionUserId,
+  clearMessagingDirectory,
+  validMessagingId,
 } from "../lib/messagingApi";
 import AttachmentUploader from "./upload/AttachmentUploader";
 
@@ -39,27 +42,9 @@ function avatarFromPerson(p = {}) {
   );
 }
 
-function isEmail(x) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x || "").trim());
-}
-
-// ✅ IMPORTANT: backend expects stable ids. If it's not email and not already prefixed,
-// treat it as a UID (so "u1" becomes "uid:u1").
 function normalizeUserId(x) {
-  const s = safeStr(x);
-  if (!s) return "";
-
-  // keep already-normalized ids
-  if (s.startsWith("email:") || s.startsWith("uid:")) return s;
-
-  // normalize emails
-  if (isEmail(s)) return `email:${s.toLowerCase()}`;
-
-  // if it already contains a prefix-like colon (e.g. "google:xxx"), keep as-is
-  if (s.includes(":")) return s;
-
-  // fallback: treat as uid
-  return `uid:${s}`;
+  const s=safeStr(x);
+  return validMessagingId(s)?s:"";
 }
 
 function makeScopeKey(me) {
@@ -143,525 +128,342 @@ function resolveHeaderSubtitle({ myRole, active, roleByUserId }) {
 
 
 
-/* ---------------- Local presence (same-browser only) ---------------- */
-const PRESENCE_KEY = "presence__byUserId";
-
-function touchPresence(userId) {
-  const id = normalizeUserId(userId);
-  if (!id) return;
-
-  const m = safeParse(localStorage.getItem(PRESENCE_KEY)) || {};
-  m[id] = Date.now();
-  localStorage.setItem(PRESENCE_KEY, JSON.stringify(m));
+// Messaging badges use only the latest authorized directory response. The
+// visual styling matches the existing feed badges without changing their store.
+function MessagingLecturerBadges({record}) {
+  if(record?.role!=="lecturer"||!validMessagingId(record.userId)||record.authorId!==record.userId.slice(3))return null;
+  return (
+    <>
+      {record.authorVerifiedLecturer===true&&(
+        <span role="img" aria-label="Administrator verified lecturer" title="Administrator verified lecturer"
+          className="ml-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-blue-600 align-middle text-[10px] font-bold leading-none text-white">✓</span>
+      )}
+      {record.authorCommunityVerifiedLecturer===true&&(
+        <span role="img" aria-label="Community verified lecturer" title="Community verified lecturer — 10 student confirmations"
+          className="ml-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-600 align-middle text-[10px] font-bold leading-none text-white">✓</span>
+      )}
+    </>
+  );
 }
 
-function isOnline(userId) {
-  const id = normalizeUserId(userId);
-  if (!id) return false;
-
-  const m = safeParse(localStorage.getItem(PRESENCE_KEY)) || {};
-  return Date.now() - (m[id] || 0) < 5 * 60 * 1000;
+export default function MessagingDock({me}) {
+  const accountKey=JSON.stringify([safeStr(me?.email),safeStr(me?.role),makeScopeKey(me),safeStr(me?.userId)]);
+  const [auth,setAuth]=useState({key:"",id:""});
+  const boundAccount=useRef({key:"",id:"",invalid:false});
+  useEffect(()=>{
+    let live=true,sequence=0;
+    clearMessagingDirectory();
+    const check=async()=>{
+      const n=++sequence;
+      let id="";
+      try{id=await messagingSessionUserId();}catch{}
+      if(!live||n!==sequence)return;
+      let stored;
+      try{
+        stored=[safeParse(sessionStorage.getItem("currentUser")),safeParse(localStorage.getItem("currentUser"))]
+          .find(u=>safeStr(u?.email).toLowerCase()===safeStr(me?.email).toLowerCase()&&
+            (safeStr(u?.supertokensUserId)||safeStr(u?.profile?.supertokensUserId)));
+      }catch{}
+      const subject=safeStr(stored?.supertokensUserId||stored?.profile?.supertokensUserId||me?.userId);
+      const expected=subject.startsWith("st:")?subject:"st:"+subject;
+      if(boundAccount.current.key!==accountKey)boundAccount.current={key:accountKey,id:"",invalid:false};
+      const bound=boundAccount.current;
+      if((id&&(!validMessagingId(expected)||expected!==id))||(bound.id&&bound.id!==id))bound.invalid=true;
+      if(id&&!bound.id)bound.id=id;
+      if(bound.invalid)id="";
+      setAuth(prev=>prev.key===accountKey&&prev.id===id?prev:{key:accountKey,id});
+    };
+    void check();
+    const visible=()=>{if(document.visibilityState==="visible")void check();};
+    window.addEventListener("focus",visible);
+    document.addEventListener("visibilitychange",visible);
+    return ()=>{
+      live=false;
+      window.removeEventListener("focus",visible);
+      document.removeEventListener("visibilitychange",visible);
+      clearMessagingDirectory();
+    };
+  },[accountKey]);
+  if(auth.key!==accountKey||!validMessagingId(auth.id))return null;
+  return <MessagingDockSession key={accountKey+"|"+auth.id} me={me} userId={auth.id}
+    onInvalidSession={()=>{boundAccount.current.invalid=true;clearMessagingDirectory();setAuth({key:accountKey,id:""});}} />;
 }
 
-export default function MessagingDock({ me }) {
-  // (1) ✅ normalize MY userId used everywhere (threads, markRead, fromUserId)
-  const userId = normalizeUserId(
-  me?.email ||          // ✅ prefer email if available
-    me?.userId ||
-    me?.id ||
-    me?.uid ||
-    me?.studentId ||
-    me?.lecturerId
-);
-
-  const myRole = safeStr(me?.role); // "student" or "lecturer"
-  const scopeKey = makeScopeKey(me);
-
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState("focused"); // focused | other (reserved)
-  const [q, setQ] = useState("");
-
-  /*const [people, setPeople] = useState([]);
-  // ✅ ADD THIS RIGHT HERE
-  const [roleByUserId, setRoleByUserId] = useState(() => new Map());
-  const [threads, setThreads] = useState([]);*/
-const [people, setPeople] = useState([]);
-const [roleByUserId, setRoleByUserId] = useState(() => new Map());
-const [presenceByUserId, setPresenceByUserId] = useState({});
-const [threads, setThreads] = useState([]);
-
-  // { threadId, otherUserId, otherName, otherAvatarUrl, otherProgram? }
-  const [active, setActive] = useState(null);
-  const [msgs, setMsgs] = useState([]);
-
-  // separate LinkedIn-style chat window state
-  const [chatOpen, setChatOpen] = useState(false);
-  function closeChat() {
-    setChatOpen(false);
-    setActive(null);
-    setMsgs([]);
-  }
-
-  // attachment icon toggle (UI only)
-  const [attachOpen, setAttachOpen] = useState(false);
-  // ✅ upload attachments (real file/image upload)
-  const fileInputRef = useRef(null);
-  const [uploading, setUploading] = useState(false);
-
-  // composer
-  const [msgText, setMsgText] = useState("");
-  const [composerExpanded, setComposerExpanded] = useState(false);
-  const [composerAttachments, setComposerAttachments] = useState([]); // [{url,name,contentType,key}...]
-
-  // simple attachment url + name
-  const [attUrl, setAttUrl] = useState("");
-  const [attName, setAttName] = useState("");
-
-  /*const pollRef = useRef(null);
-  const convoPollRef = useRef(null);*/
-  const pollRef = useRef(null);
-  const convoPollRef = useRef(null);
-  const messagesScrollRef = useRef(null);
-  const messageRefs = useRef(new Map());
-  const pendingScrollMessageIdRef = useRef("");
-
-  const otherRole = useMemo(() => {
-    if (myRole === "student") return "lecturer";
-    if (myRole === "lecturer") return "student";
-    return "lecturer";
-  }, [myRole]);
-
-  useEffect(() => {
-  if (!userId) return;
-
-  touchPresence(userId);
-  const t = setInterval(() => touchPresence(userId), 60000);
-
-  return () => clearInterval(t);
-}, [userId]);
-
-  async function refreshThreads() {
-    if (!userId) return;
-    const data = await listThreads({ userId }); // already normalized
-    setThreads(data.threads || []);
-    return data.threads || [];
-  }
-
-  async function refreshPeople(search = "") {
-    if (!scopeKey || !myRole) return;
-    /*const data = await listPeople({ scopeKey, role: otherRole, q: search });*/
-    const data = await listPeople({ scopeKey, role: listRole, q: search });
-    
-
-const arr = data.people || [];
-
-    // ✅ if student is viewing Students tab, remove "me" from the list
-    const filtered =
-      myRole === "student" && tab === "other"
-        ? arr.filter((p) => normalizeUserId(p?.userId || p?.email) !== userId)
-        : arr;
-
-    setPeople(sortPeopleWithUnreadFirst(filtered, threads));
-
-
-  }
-
-  const listRole = useMemo(() => {
-  // lecturer experience unchanged: they only list students
-  if (myRole === "lecturer") return "student";
-
-  // student can switch tabs
-  if (myRole === "student") {
-    return tab === "other" ? "student" : "lecturer";
-  }
-
-  // fallback
-  return "lecturer";
-}, [myRole, tab]);
-
-
-
-async function refreshRoleDirectory() {
-  if (myRole !== "student") return;   // only students need both tabs
-  if (!scopeKey) return;
-
-  try {
-    // Fetch BOTH lists (no search filtering) so badges are always correct
-    const [lec, stu] = await Promise.all([
-      listPeople({ scopeKey, role: "lecturer", q: "" }),
-      listPeople({ scopeKey, role: "student", q: "" }),
-    ]);
-
-    const next = new Map();
-
-    for (const p of lec?.people || []) {
-      const id = normalizeUserId(p?.userId || p?.email);
-      if (id) next.set(id, "lecturer");
+function MessagingDockSession({me,userId,onInvalidSession}) {
+  const myRole=safeStr(me?.role);
+  const scopeKey=makeScopeKey(me);
+  const [open,setOpen]=useState(false);
+  const [tab,setTab]=useState("focused");
+  const [q,setQ]=useState("");
+  const [people,setPeople]=useState([]);
+  const [roleByUserId,setRoleByUserId]=useState(()=>new Map());
+  const [badgeById,setBadgeById]=useState(()=>new Map());
+  const [presenceByUserId,setPresenceByUserId]=useState({});
+  const [threads,setThreads]=useState([]);
+  const [active,setActive]=useState(null);
+  const [msgs,setMsgs]=useState([]);
+  const [chatOpen,setChatOpen]=useState(false);
+  const [attachOpen,setAttachOpen]=useState(false);
+  const [msgText,setMsgText]=useState("");
+  const [composerExpanded,setComposerExpanded]=useState(false);
+  const [composerAttachments,setComposerAttachments]=useState([]);
+  const [attUrl,setAttUrl]=useState("");
+  const [attName,setAttName]=useState("");
+  const [sending,setSending]=useState(false);
+  const [directoryError,setDirectoryError]=useState("");
+  const [chatError,setChatError]=useState("");
+  const messagesScrollRef=useRef(null);
+  const messageRefs=useRef(new Map());
+  const pendingScrollMessageIdRef=useRef("");
+  const alive=useRef(true);
+  const activeRef=useRef(null);
+  const threadsRef=useRef([]);
+  const peopleRef=useRef([]);
+  const selection=useRef(0);
+  const threadSequence=useRef(0);
+  const directorySequence=useRef(new Map());
+  const conversationSequence=useRef(0);
+  const threadsPending=useRef(null);
+  const presenceBusy=useRef(false);
+  const sendBusy=useRef(false);
+  const listRole=myRole==="lecturer"?"student":tab==="other"?"student":"lecturer";
+  const viewRef=useRef({open,chatOpen,listRole});
+  viewRef.current={open,chatOpen,listRole};
+  const visiblePeople=useMemo(()=>sortPeopleWithUnreadFirst(
+    people.filter(p=>p.role===listRole&&(!safeStr(q)||safeStr(p.fullName).toLowerCase().includes(safeStr(q).toLowerCase()))),threads
+  ),[people,listRole,q,threads]);
+  useEffect(()=>{
+    alive.current=true;
+    return ()=>{
+      alive.current=false;
+      selection.current++;
+      threadSequence.current++;
+      conversationSequence.current++;
+      for(const [role,n] of directorySequence.current)directorySequence.current.set(role,n+1);
+      threadsPending.current=null;
+    };
+  },[]);
+  function failure(err){
+    if(err?.status===401&&alive.current){
+      activeRef.current=null;threadsRef.current=[];peopleRef.current=[];
+      selection.current++;conversationSequence.current++;threadSequence.current++;
+      setMsgs([]);setThreads([]);setPeople([]);setActive(null);setChatOpen(false);
+      setMsgText("");setComposerAttachments([]);setAttName("");setAttUrl("");
+      onInvalidSession();
+      return true;
     }
-    for (const p of stu?.people || []) {
-      const id = normalizeUserId(p?.userId || p?.email);
-      if (id) next.set(id, "student");
-    }
-
-    setRoleByUserId(next);
-  } catch {
-    // ignore; badges will just be best-effort
+    return false;
   }
-}
-
-
-
-async function refreshPresence(extraUserIds = []) {
-  try {
-    const ids = new Set();
-
-    ids.add(userId);
-
-    for (const p of people || []) {
-      const id = normalizeUserId(p?.userId || p?.email);
-      if (id) ids.add(id);
-    }
-
-    for (const t of threads || []) {
-      const id = normalizeUserId(t?.otherUserId);
-      if (id) ids.add(id);
-    }
-
-    for (const id of extraUserIds || []) {
-      const v = normalizeUserId(id);
-      if (v) ids.add(v);
-    }
-
-    const arr = Array.from(ids).filter(Boolean);
-    if (!arr.length) return;
-
-    const data = await getPresence({ userIds: arr });
-    setPresenceByUserId(data?.presence || {});
-  } catch {
-    // keep UI quiet
+  function replaceActive(value){
+    activeRef.current=value;
+    setActive(value);
   }
-}
-
-
-  async function openConversation(thread) {
-    setChatOpen(true);
-    setAttachOpen(false);
-
-    // keep header avatar/name stable even if thread payload is partial
-    setActive((prev) => {
-      const merged = { ...(prev || {}), ...(thread || {}) };
-
-      merged.otherAvatarUrl =
-        safeStr(thread?.otherAvatarUrl) ||
-        safeStr(prev?.otherAvatarUrl) ||
-        safeStr(thread?.avatarUrl) ||
-        safeStr(prev?.avatarUrl) ||
-        "";
-
-      merged.otherName =
-        safeStr(thread?.otherName) ||
-        safeStr(prev?.otherName) ||
-        safeStr(thread?.fullName) ||
-        safeStr(prev?.fullName) ||
-        "";
-
-      merged.otherProgram =
-        safeStr(thread?.otherProgram) ||
-        safeStr(prev?.otherProgram) ||
-        "";
-
-      merged.otherRole =
-        safeStr(thread?.otherRole) ||
-        safeStr(prev?.otherRole) ||
-        safeStr(roleByUserId.get(normalizeUserId(thread?.otherUserId || prev?.otherUserId))) ||
-        "";
-
-      // normalize otherUserId if present
-      merged.otherUserId = normalizeUserId(
-        thread?.otherUserId || prev?.otherUserId
-      );
-      return merged;
-    });
-
-    setMsgs([]);
-    messageRefs.current = new Map();
-    pendingScrollMessageIdRef.current = "";
-
-    const threadId = safeStr(thread?.threadId);
-    if (!threadId) return;
-
-    try {
-      const data = await getConversation({ threadId, limit: 50 });
-      const incoming = Array.isArray(data?.messages) ? data.messages : [];
-      setMsgs(incoming);
-
-      const unreadCount = Number(thread?.unreadCount || 0);
-      if (unreadCount > 0 && incoming.length > 0) {
-        const ordered = incoming.slice().reverse(); // oldest -> newest for rendered order
-        const unreadSlice = ordered.slice(-unreadCount);
-        const target = unreadSlice[unreadSlice.length - 1] || null; // newest unread
-        pendingScrollMessageIdRef.current = messageKey(target);
-      }
-    } catch {
-      setMsgs([]);
-    }
-
-    try {
-      await markRead({ userId, threadId }); // userId normalized
-    } catch {}
-
-    try {
-      await refreshThreads();
-    } catch {}
+  function current(n,peer){
+    return alive.current&&selection.current===n&&activeRef.current?.otherUserId===peer;
   }
-
-  async function openChat(person) {
-    setChatOpen(true);
-    setAttachOpen(false);
-    if (!person?.userId && !person?.email) return;
-
-    // (2) ✅ normalize otherUserId consistently
-    const otherUserId = normalizeUserId(person.userId || person.email);
-    const otherName = safeStr(person.fullName); // keep titles like "Dr." / "Prof." as-is
-    /*const otherAvatarUrl = safeStr(person.avatarUrl);*/
-    const otherAvatarUrl = avatarFromPerson(person);
-    const otherProgram = safeStr(person.program); // student subtitle
-
-    // open UI immediately even if no thread yet
-    setActive({
-      threadId: "",
-      otherUserId,
-      otherName,
-      otherAvatarUrl,
-      otherProgram,
-      otherRole: safeStr(person.role), // ✅ add this
-    });
-    setMsgs([]);
-
-    // find existing thread
-    let tlist = [];
-    try {
-      const data = await listThreads({ userId }); // userId normalized
-      tlist = data.threads || [];
-      setThreads(tlist);
-    } catch {
-      tlist = threads || [];
-    }
-
-    // ✅ compare normalized ids (prevents "u1" vs "uid:u1" mismatches)
-    const existing = (tlist || []).find(
-      (t) => normalizeUserId(t?.otherUserId) === otherUserId
-    );
-
-    if (existing?.threadId) {
-      await openConversation({
-        ...existing,
-        otherUserId,
-        otherName: otherName || existing.otherName || "",
-        otherAvatarUrl: otherAvatarUrl || existing.otherAvatarUrl || "",
-        otherProgram: otherProgram || existing.otherProgram || "",
+  function clearDraft(){
+    setMsgText("");setAttUrl("");setAttName("");setComposerAttachments([]);setAttachOpen(false);
+  }
+  function closeChat(){
+    selection.current++;
+    conversationSequence.current++;
+    replaceActive(null);
+    setChatOpen(false);setMsgs([]);setChatError("");
+    messageRefs.current=new Map();pendingScrollMessageIdRef.current="";
+    clearDraft();
+  }
+  async function refreshThreads(force=false){
+    if(!alive.current||!validMessagingId(userId)||!scopeKey)return [];
+    if(threadsPending.current&&!force)return threadsPending.current;
+    const n=++threadSequence.current;
+    const task=(async()=>{
+      try{
+        const data=await listThreads({userId});
+        const rows=data.threads||[];
+        if(alive.current&&threadSequence.current===n){
+          threadsRef.current=rows;setThreads(rows);
+        }
+        return rows;
+      }catch(err){if(alive.current&&threadSequence.current===n)failure(err);throw err;}
+    })();
+    threadsPending.current=task;
+    try{return await task;}finally{if(threadsPending.current===task)threadsPending.current=null;}
+  }
+  async function refreshPeople(role=viewRef.current.listRole){
+    if(!alive.current||!scopeKey||!role)return;
+    const n=(directorySequence.current.get(role)||0)+1;
+    directorySequence.current.set(role,n);
+    try{
+      const data=await listPeople({userId,scopeKey,role});
+      if(!alive.current||directorySequence.current.get(role)!==n)return;
+      const rows=(data.people||[]).filter(p=>p.userId!==userId);
+      setRoleByUserId(old=>{
+        const next=new Map(old);
+        for(const p of rows)next.set(p.userId,p.role);
+        return next;
       });
-    }
-  }
-
-
-
-
-
-  // ✅ TODO: wire to your existing S3/CloudFront uploader (posts/marketplace uploader)
-  // Must return { url, name, contentType }
-  async function uploadAttachmentFile(file) {
-    // Placeholder so we don't silently fail.
-    // You will replace this function after you share your uploader helper (postsApi.js etc.)
-    throw new Error("UPLOAD_NOT_WIRED_YET");
-  }
-
-  async function onPickFiles(e) {
-    const files = Array.from(e.target.files || []);
-    e.target.value = ""; // allow picking the same file again
-    if (!files.length) return;
-
-    try {
-      setUploading(true);
-
-      for (const file of files) {
-        const out = await uploadAttachmentFile(file); // {url,name,contentType}
-        if (out?.url) {
-          setComposerAttachments((prev) => [
-            ...prev,
-            {
-              url: out.url,
-              name: out.name || file.name || "attachment",
-              contentType: out.contentType || file.type || "",
-            },
-          ]);
+      if(role==="lecturer")setBadgeById(new Map(rows.map(p=>[p.userId,p])));
+      if(viewRef.current.open&&viewRef.current.listRole===role){
+        peopleRef.current=rows;setPeople(rows);setDirectoryError("");
+      }
+    }catch(err){
+      if(alive.current&&directorySequence.current.get(role)===n&&!failure(err)){
+        if(role==="lecturer")setBadgeById(new Map());
+        if(viewRef.current.open&&viewRef.current.listRole===role){
+          peopleRef.current=[];setPeople([]);setDirectoryError("Messaging directory is temporarily unavailable.");
         }
       }
-    } catch (err) {
-      console.error(err);
-      alert(String(err?.message || "Upload failed"));
-    } finally {
-      setUploading(false);
-      setAttachOpen(true);
     }
   }
-
-  async function handleSend() {
-    if (!active) return;
-
-    const text = safeStr(msgText);
-
-    // allow adding a pasted URL as an attachment
-    const u = safeStr(attUrl);
-    if (u) {
-      setComposerAttachments((prev) => [
-        ...prev,
-        { url: u, name: safeStr(attName) || "attachment" },
-      ]);
-    }
-
-    const attachments = Array.isArray(composerAttachments)
-      ? composerAttachments
-      : [];
-
-    // include immediate attachment if state hasn't flushed yet
-    const immediate = u
-      ? [{ url: u, name: safeStr(attName) || "attachment" }]
-      : [];
-    const finalAttachments = u && attachments.length === 0 ? immediate : attachments;
-
-    if (!text && finalAttachments.length === 0) return;
-
-    let out = null;
-    try {
-      out = await sendMessage({
-        // ✅ fromUserId should be the normalized userId (fixes "u1" causing backend 500)
-        fromUserId: userId,
-        // (3) ✅ normalize toUserId too
-        toUserId: normalizeUserId(active.otherUserId),
-        scopeKey,
-        text,
-        attachments: finalAttachments,
-      });
-    } catch {
-      return;
-    }
-
-    setMsgText("");
-    setAttUrl("");
-    setAttName("");
-    setComposerAttachments([]);
-    setAttachOpen(false);
-
-    const newThreadId = safeStr(out?.threadId) || safeStr(active?.threadId);
-    if (newThreadId && safeStr(active?.threadId) !== newThreadId) {
-      setActive((prev) => (prev ? { ...prev, threadId: newThreadId } : prev));
-    }
-
-    if (newThreadId) {
-      try {
-        const data = await getConversation({ threadId: newThreadId, limit: 50 });
-        setMsgs(data.messages || []);
-      } catch {}
-      try {
-        await refreshThreads();
-      } catch {}
-    } else {
-      try {
-        await refreshThreads();
-      } catch {}
-    }
+  async function refreshPresence(){
+    if(!alive.current||presenceBusy.current||document.visibilityState==="hidden")return;
+    presenceBusy.current=true;
+    try{
+      const ids=[userId,activeRef.current?.otherUserId,
+        ...peopleRef.current.map(p=>p.userId),...threadsRef.current.map(t=>t.otherUserId)].filter(validMessagingId);
+      const data=await getPresence({userId,userIds:[...new Set(ids)].slice(0,100)});
+      if(alive.current)setPresenceByUserId(data.presence||{});
+    }catch(err){failure(err);}finally{presenceBusy.current=false;}
   }
-
-  
-
-  useEffect(() => {
-  if (!open) return;
-  refreshThreads();
-  refreshPeople(q);
-  refreshRoleDirectory(); // ✅ add this
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [open, tab]);
-
-  
-
-  useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => refreshPeople(q), 250);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, open, threads]);
-
-  // threads polling (badge across devices)
-  useEffect(() => {
-    if (!userId) return;
-    clearInterval(pollRef.current);
-    /*pollRef.current = setInterval(() => {
-      refreshThreads().catch(() => {});
-    }, open ? 6000 : 12000);*/
-    pollRef.current = setInterval(() => {
-  refreshThreads()
-    .then(() => refreshRoleDirectory())
-    .catch(() => {});
-}, open ? 6000 : 12000);
-
-    return () => clearInterval(pollRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, open]);
-
-  // conversation polling (only if we have threadId)
-  useEffect(() => {
-    clearInterval(convoPollRef.current);
-    const threadId = safeStr(active?.threadId);
-    if (!threadId) return;
-
-    convoPollRef.current = setInterval(async () => {
-      try {
-        const data = await getConversation({ threadId, limit: 50 });
-        setMsgs(data.messages || []);
-      } catch {}
-    }, 4000);
-
-    return () => clearInterval(convoPollRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.threadId]);
-
-  // ✅ ADD THIS BLOCK RIGHT HERE
-useEffect(() => {
-  if (!open) return;
-  refreshPresence(active?.otherUserId ? [active.otherUserId] : []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [open, people, threads, active?.otherUserId]);
-
-
-  useEffect(() => {
-  if (!userId || !scopeKey) return;
-
-  let cancelled = false;
-
-  const run = async () => {
-    try {
-      await heartbeatPresence({ userId, scopeKey });
-      if (!cancelled) {
-        await refreshPresence(active?.otherUserId ? [active.otherUserId] : []);
+  async function loadMessages(threadId,n,peer,unreadCount=0){
+    const req=++conversationSequence.current;
+    try{
+      const data=await getConversation({userId,threadId,limit:50});
+      if(!current(n,peer)||conversationSequence.current!==req)return false;
+      const incoming=data.messages||[];
+      if(unreadCount>0&&incoming.length){
+        const ordered=incoming.slice().reverse();
+        pendingScrollMessageIdRef.current=messageKey(ordered.slice(-unreadCount).at(-1));
       }
-    } catch {
-      // ignore
+      setMsgs(incoming);setChatError("");
+      return true;
+    }catch(err){
+      if(current(n,peer)&&conversationSequence.current===req&&!failure(err)){
+        if(err?.status===404){replaceActive({...activeRef.current,threadId:""});setMsgs([]);}
+        else setChatError("Conversation could not be loaded. Please try again.");
+      }
+      return false;
     }
-  };
+  }
+  async function openChat(person){
+    const peer=normalizeUserId(person?.userId);
+    if(!peer||peer===userId)return;
+    const n=++selection.current;
+    conversationSequence.current++;
+    if(activeRef.current?.otherUserId!==peer)clearDraft();
+    setChatOpen(true);setChatError("");setAttachOpen(false);setMsgs([]);
+    messageRefs.current=new Map();pendingScrollMessageIdRef.current="";
+    const chosen={threadId:"",otherUserId:peer,otherName:safeStr(person.fullName),
+      otherAvatarUrl:avatarFromPerson(person),otherProgram:safeStr(person.program),
+      otherRole:safeStr(person.role),selection:n};
+    replaceActive(chosen);
+    let rows;
+    try{rows=await refreshThreads();}catch{rows=threadsRef.current;}
+    if(!current(n,peer))return;
+    const existing=rows.find(t=>t.otherUserId===peer);
+    if(!existing?.threadId||activeRef.current?.threadId)return;
+    replaceActive({...existing,...chosen,threadId:existing.threadId});
+    const loaded=await loadMessages(existing.threadId,n,peer,Number(existing.unreadCount||0));
+    if(loaded&&current(n,peer)){
+      try{await markRead({userId,threadId:existing.threadId});await refreshThreads(true);}catch(err){failure(err);}
+    }
+  }
+  async function handleSend(){
+    const selected=activeRef.current;
+    if(!selected||sendBusy.current)return;
+    const n=selection.current,peer=selected.otherUserId,text=safeStr(msgText);
+    const files=Array.isArray(composerAttachments)?composerAttachments.slice():[];
+    const url=safeStr(attUrl);
+    if(url)files.push({url,name:safeStr(attName)||"attachment"});
+    if(!text&&!files.length)return;
+    if(files.length>5){setChatError("Please attach no more than five files or links.");return;}
+    sendBusy.current=true;setSending(true);setChatError("");
+    try{
+      const result=await sendMessage({fromUserId:userId,toUserId:peer,scopeKey,text,attachments:files});
+      if(current(n,peer)){
+        clearDraft();
+        replaceActive({...activeRef.current,threadId:result.threadId});
+        await loadMessages(result.threadId,n,peer);
+      }
+      if(alive.current)await refreshThreads(true).catch(()=>{});
+    }catch(err){
+      if(!failure(err)&&current(n,peer))setChatError(err?.message||"Message not sent. Please try again.");
+    }finally{
+      sendBusy.current=false;
+      if(alive.current)setSending(false);
+    }
+  }
+  // A first incoming message may create a thread while an empty chat is open.
+  useEffect(()=>{
+    if(!chatOpen||!active||active.threadId)return;
+    const match=threads.find(t=>t.otherUserId===active.otherUserId);
+    if(!match?.threadId)return;
+    const n=selection.current,peer=active.otherUserId;
+    replaceActive({...active,threadId:match.threadId});
+    void (async()=>{
+      if(await loadMessages(match.threadId,n,peer,Number(match.unreadCount||0))&&current(n,peer)&&Number(match.unreadCount||0)>0){
+        try{await markRead({userId,threadId:match.threadId});await refreshThreads(true);}catch(err){if(current(n,peer))failure(err);}
+      }
+    })();
+  },[chatOpen,active?.otherUserId,active?.threadId,threads]);
+  // Unread counts use the server's participant roles on thread rows. No
+  // directory requests occur on the 6-/12-second thread polling cycle.
+  useEffect(()=>{
+    let stopped=false;
+    const tick=()=>{if(!stopped&&document.visibilityState!=="hidden")void refreshThreads().catch(()=>{});};
+    tick();
+    const timer=setInterval(tick,open?6000:12000);
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{stopped=true;clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
+  },[userId,open]);
 
-  run();
-  const t = setInterval(run, 60000);
-
-  return () => {
-    cancelled = true;
-    clearInterval(t);
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [userId, scopeKey, active?.otherUserId]);
-
-
-
+  // The private directory is fetched only while useful, with 30-second
+  // in-memory cache/deduplication and local name search.
+  useEffect(()=>{
+    if(!open&&!chatOpen)return;
+    let stopped=false;
+    const tick=()=>{
+      if(stopped||document.visibilityState==="hidden")return;
+      if(open)void refreshPeople(listRole);
+      if(chatOpen&&activeRef.current?.otherRole==="lecturer"&&(!open||listRole!=="lecturer"))void refreshPeople("lecturer");
+    };
+    tick();
+    const timer=setInterval(tick,30000);
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{stopped=true;clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
+  },[open,chatOpen,listRole,active?.otherUserId]);
+  useEffect(()=>{
+    const threadId=active?.threadId,peer=active?.otherUserId,n=selection.current;
+    if(!chatOpen||!threadId)return;
+    let stopped=false,busy=false;
+    const tick=async()=>{
+      if(stopped||busy||!current(n,peer)||document.visibilityState==="hidden")return;
+      busy=true;
+      try{await loadMessages(threadId,n,peer);}finally{busy=false;}
+    };
+    const timer=setInterval(tick,4000);
+    return ()=>{stopped=true;clearInterval(timer);};
+  },[chatOpen,active?.threadId,active?.otherUserId]);
+  useEffect(()=>{
+    if(open||chatOpen)void refreshPresence();
+  },[open,chatOpen,people,active?.otherUserId]);
+  useEffect(()=>{
+    let stopped=false,busy=false;
+    const run=async()=>{
+      if(stopped||busy||!scopeKey||document.visibilityState==="hidden")return;
+      busy=true;
+      try{
+        const result=await heartbeatPresence({userId,scopeKey});
+        if(stopped||!alive.current)return;
+        setPresenceByUserId(prev=>({...prev,[userId]:{isOnline:true,lastSeenAt:result.lastSeenAt}}));
+        if(viewRef.current.open||viewRef.current.chatOpen)await refreshPresence();
+      }catch(err){failure(err);}finally{busy=false;}
+    };
+    void run();
+    const timer=setInterval(run,60000);
+    document.addEventListener("visibilitychange",run);
+    return ()=>{stopped=true;clearInterval(timer);document.removeEventListener("visibilitychange",run);};
+  },[userId,scopeKey]);
 
 
   /* ✅ ADD THIS EFFECT RIGHT HERE (auto-scroll to newest unread message) */
@@ -704,7 +506,7 @@ const unreadCountsByRole = useMemo(() => {
     const otherId = normalizeUserId(t?.otherUserId);
     if (!otherId) continue;
 
-    const r = roleByUserId.get(otherId);
+    const r = t.otherRole || roleByUserId.get(otherId);
 
     if (r === "student") students += c;
     else if (r === "lecturer") lecturers += c;
@@ -862,7 +664,8 @@ function myOnlineNow() {
               {listRole === "lecturer" ? "Lecturers" : "Students"}
             </div>
 
-            {people.map((p) => {
+            {directoryError && <div role="alert" className="px-3 py-2 text-sm text-slate-500">{directoryError}</div>}
+            {visiblePeople.map((p) => {
               const t = threadForPerson(threads, p.userId || p.email);
               const hasUnread = (t?.unreadCount || 0) > 0;
 
@@ -920,7 +723,7 @@ function myOnlineNow() {
 
   return (
     <div className="flex items-center justify-between gap-2">
-      <div className="font-semibold truncate">{p.fullName}</div>
+      <div className="flex min-w-0 items-center font-semibold"><span className="truncate">{p.fullName}</span><MessagingLecturerBadges record={p} /></div>
 
       {c > 0 ? (
         <span className="shrink-0 inline-flex items-center gap-1">
@@ -945,7 +748,7 @@ function myOnlineNow() {
               );
             })}
 
-            {people.length === 0 && (
+            {visiblePeople.length === 0 && !directoryError && (
               <div className="px-3 py-2 text-sm text-slate-500">No results.</div>
             )}
           </div>
@@ -1002,7 +805,7 @@ function myOnlineNow() {
 
 
               <div className="min-w-0">
-                <div className="font-semibold truncate">{active.otherName || "Conversation"}</div>
+                <div className="flex min-w-0 items-center font-semibold"><span className="truncate">{active.otherName || "Conversation"}</span><MessagingLecturerBadges record={badgeById.get(active.otherUserId)} /></div>
                 
                   <div className="text-xs text-slate-500 truncate">
                   {resolveHeaderSubtitle({ myRole, active, roleByUserId })}
@@ -1088,10 +891,10 @@ function myOnlineNow() {
   <span
     className={`absolute bottom-0 right-0 h-2 w-2 rounded-full ring-2 ring-white ${
       mine
-        ? isOnline(userId)
+        ? isOnlineNow(userId)
           ? "bg-green-500"
           : "bg-slate-300"
-        : isOnline(active?.otherUserId)
+        : isOnlineNow(active?.otherUserId)
         ? "bg-green-500"
         : "bg-slate-300"
     }`}
@@ -1195,10 +998,12 @@ function myOnlineNow() {
           {/*<div className="border-t border-slate-200 px-3 pt-3 pb-3 sm:p-3 min-h-[185px] sm:min-h-0 flex flex-col">*/}
           {/*<div className="border-t border-slate-200 px-3 pt-2 pb-3 sm:p-3 min-h-[185px] sm:min-h-0 flex flex-col">*/}
           <div className="border-t border-slate-200 px-3 pt-3 pb-3 sm:p-3 min-h-[150px] sm:min-h-0 flex flex-col justify-end">
+            {chatError && <p role="alert" className="mb-2 text-xs text-red-600">{chatError}</p>}
 {/*<div className="relative">*/}
 {/*<div className="relative mt-1">*/}
 <div className="relative mb-3">
   <textarea
+    disabled={sending}
     value={msgText}
     onChange={(e) => setMsgText(e.target.value)}
     placeholder="Write a message..."
@@ -1312,6 +1117,7 @@ function myOnlineNow() {
         {/*<div className="flex items-center gap-2 min-w-0">*/}
           <div className="w-full flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
           <input
+            disabled={sending}
             value={attUrl}
             onChange={(e) => setAttUrl(e.target.value)}
             placeholder="Paste attachment URL"
@@ -1320,6 +1126,7 @@ function myOnlineNow() {
           />
 
           <input
+            disabled={sending}
             value={attName}
             onChange={(e) => setAttName(e.target.value)}
             placeholder="Attachment Name"
@@ -1329,8 +1136,10 @@ function myOnlineNow() {
 
           <div className="shrink-0 scale-90 origin-left">
             <AttachmentUploader
+              key={active.selection}
               value={composerAttachments}
               onChange={(arr) => {
+                if(activeRef.current?.selection!==active.selection||sendBusy.current)return;
                 const mapped = (arr || []).map((a) => ({
                   url: a.url,
                   name: a.fileName || "attachment",
@@ -1351,13 +1160,14 @@ function myOnlineNow() {
   </div>
 
   <button
+    disabled={sending}
     onClick={handleSend}
     /*className="rounded-full bg-emerald-600 text-white px-4 py-2 text-sm font-semibold shrink-0"*/
     /*className="self-end sm:self-auto rounded-full bg-emerald-600 text-white px-5 py-2 text-sm font-semibold shrink-0 mr-10 sm:mr-0"*/
     /*className="self-end sm:self-auto rounded-full bg-emerald-600 text-white px-5 py-2 text-sm font-semibold shrink-0 mb-2 mr-12 sm:mb-0 sm:mr-0"*/
     className="rounded-full bg-emerald-600 text-white px-5 py-2 text-sm font-semibold shrink-0 mr-12 sm:mr-0"
   >
-    Send
+    {sending?"Sending…":"Send"}
   </button>
 
 </div>
