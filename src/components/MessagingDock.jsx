@@ -229,8 +229,46 @@ function MessagingDockSession({me,userId,onInvalidSession}) {
   const listRole=myRole==="lecturer"?"student":tab==="other"?"student":"lecturer";
   const viewRef=useRef({open,chatOpen,listRole});
   viewRef.current={open,chatOpen,listRole};
+  function normalizeProgramSearch(value) {
+    return safeStr(value)
+      .toLowerCase()
+      .replace(/\bb\.?a\.?\b/g, "bachelor arts")
+      .replace(/\bb\.?sc\.?\b/g, "bachelor science")
+      .replace(/\bb\.?com\.?\b/g, "bachelor commerce")
+      .replace(/\bm\.?a\.?\b/g, "master arts")
+      .replace(/\bm\.?sc\.?\b/g, "master science")
+      .replace(/\bph\.?d\.?\b/g, "phd")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\b(in|of|the|and)\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function matchesMessagingSearch(person, query) {
+    const term = safeStr(query).toLowerCase().trim();
+
+    if (!term) return true;
+
+    if (safeStr(person.fullName).toLowerCase().includes(term)) {
+      return true;
+    }
+
+    if (person.role !== "student") return false;
+
+    const program = normalizeProgramSearch(person.program);
+    const search = normalizeProgramSearch(term);
+
+    if (!program || !search) return false;
+
+    const words = program.split(" ");
+
+    return search.split(" ").every(word =>
+      words.some(programWord => programWord.startsWith(word))
+    );
+  }
+
   const visiblePeople=useMemo(()=>sortPeopleWithUnreadFirst(
-    people.filter(p=>p.role===listRole&&(!safeStr(q)||safeStr(p.fullName).toLowerCase().includes(safeStr(q).toLowerCase()))),threads
+    people.filter(p=>p.role===listRole&&matchesMessagingSearch(p,q)),threads
   ),[people,listRole,q,threads]);
   useEffect(()=>{
     alive.current=true;
@@ -613,7 +651,7 @@ function myOnlineNow() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               /*placeholder={`Search ${otherRole} by name`}*/
-              placeholder={`Search ${listRole} by name`}
+              placeholder={listRole === "student" ? "Search student by name or program" : `Search ${listRole} by name`}
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none"
             />
           </div>
