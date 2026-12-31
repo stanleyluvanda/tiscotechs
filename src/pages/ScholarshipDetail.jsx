@@ -1,6 +1,7 @@
 // src/pages/ScholarshipDetail.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { useDetailSeo } from "../lib/seoMetadata.js";
 import { shouldSendTrackOnce } from "../lib/trackGate";
 import Footer from "../components/Footer";
 import GoogleSidebarAd from "../components/GoogleSidebarAd";
@@ -575,6 +576,7 @@ export default function ScholarshipDetail() {
   const { id } = useParams();
   const [item, setItem] = useState(null);
   const [err, setErr] = useState("");
+  useDetailSeo(item,{ error: err });
 
   /*const [showBanner, setShowBanner] = useState(false);
   const [recs, setRecs] = useState([]);

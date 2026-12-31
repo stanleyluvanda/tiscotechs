@@ -11,3 +11,4 @@ Disallow: /verify
 Disallow: /dashboard
 
 Sitemap: https://www.scholarsknowledge.com/sitemap.xml
+Sitemap: https://www.scholarsknowledge.com/sitemap-pages.xml

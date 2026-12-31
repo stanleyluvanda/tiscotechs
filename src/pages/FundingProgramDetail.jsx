@@ -1,6 +1,7 @@
 // src/pages/FundingProgramDetail.jsx
 
 import { Link, useParams } from "react-router-dom";
+import { useDetailSeo } from "../lib/seoMetadata.js";
 import Footer from "../components/Footer.jsx";
 import {
   fundingProgramsById,
@@ -578,6 +579,7 @@ function DetailRow({ label, value }) {
 export default function FundingProgramDetail() {
   const { id } = useParams();
   const program = fundingProgramsById[id];
+  useDetailSeo(program,{ confirmedMissing: !program });
 
   if (!program) {
     return <div className="p-6">Not found</div>;

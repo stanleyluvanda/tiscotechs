@@ -316,7 +316,7 @@ const isAcademicBookReader =
       >
 
         {/* LEFT: logo + brand (tight together) */}
-        <Link to="/home" className="flex items-center gap-2 min-w-0 shrink-0">
+        <Link to="/" className="flex items-center gap-2 min-w-0 shrink-0">
           <img
             src="/images/1754280544595.webp"
             alt="ScholarsKnowledge logo"
@@ -340,7 +340,7 @@ const isAcademicBookReader =
 
         {/* CENTER: nav (Partner after About) */}
         {/*<nav className="hidden md:flex flex-1 items-center justify-center gap-0 md:gap-0.5 lg:gap-1 overflow-x-auto">
-          <NavLink to="/home" className={link}>Home</NavLink>
+          <NavLink to="/" end className={link}>Home</NavLink>
           <NavLink to="/about" className={link}>About</NavLink>
           <NavLink to="/partner" className={link}>Partner</NavLink>
           <NavLink to="/edufinancing" className={link}>EduFinancing</NavLink>
@@ -361,7 +361,7 @@ const isAcademicBookReader =
       : "justify-center gap-0 md:gap-0.5 lg:gap-1",
   ].join(" ")}
 >
-  <NavLink to="/home" className={link}>Home</NavLink>
+  <NavLink to="/" end className={link}>Home</NavLink>
   <NavLink to="/about" className={link}>About</NavLink>
   <NavLink to="/partner" className={link}>Partner</NavLink>
   <NavLink to="/edufinancing" className={link}>EduFinancing</NavLink>

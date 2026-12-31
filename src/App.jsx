@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar.jsx";
+import RouteSeo from "./lib/seoMetadata.js";
 import RequireAdminSession from "./components/RequireAdminSession.jsx";
 import AuthCallback from "./pages/AuthCallback.jsx";
 import Home from "./pages/Home.jsx";
@@ -144,6 +145,11 @@ const InternationalStudentNewsDetail = lazy(() =>
   import("./pages/InternationalStudentNewsDetail.jsx")
 );
 
+function PublicAlias({ to }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: to, search, hash }} replace />;
+}
+
 function PageWrap({ title, children }) {
   return (
     <div className="max-w-6xl mx-auto px-3 py-6">
@@ -225,24 +231,25 @@ function AppLoader() {
 export default function App() {
   return (
     <Router>
+      <RouteSeo />
       <Navbar />
 
       <Suspense fallback={<AppLoader />}>
         <Routes>
-          <Route path="/" element={<Navigate to="/home" replace />} />
-          <Route path="/home" element={<Home />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/home" element={<PublicAlias to="/" />} />
 
           <Route path="/about" element={<About />} />
           <Route path="/partner" element={<Partner />} />
           <Route path="/edufinancing" element={<EduFinancing />} />
           <Route path="/study-in-us" element={<StudyInUS />} />
 
-          <Route path="/scholarships" element={<Navigate to="/scholarship" replace />} />
-          <Route path="/scholarship" element={<Scholarship />} />
+          <Route path="/scholarships" element={<Scholarship />} />
+          <Route path="/scholarship" element={<PublicAlias to="/scholarships" />} />
           <Route path="/scholarship/:id" element={<ScholarshipDetail />} />
 
-          <Route path="/fellowships" element={<Navigate to="/fellowship" replace />} />
-          <Route path="/fellowship" element={<Fellowships />} />
+          <Route path="/fellowships" element={<Fellowships />} />
+          <Route path="/fellowship" element={<PublicAlias to="/fellowships" />} />
           <Route path="/fellowship/:id" element={<ScholarshipDetail />} />
 
           <Route path="/eduinfo" element={<Navigate to="/edufinancing" replace />} />

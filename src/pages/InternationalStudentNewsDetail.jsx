@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useDetailSeo } from "../lib/seoMetadata.js";
 import { getInternationalStudentNewsBySlug } from "../utils/internationalStudentNewsApi";
 import Footer from "../components/Footer";
 import GoogleInArticleAd from "../components/GoogleInArticleAd";
@@ -302,6 +303,7 @@ export default function InternationalStudentNewsDetail() {
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  useDetailSeo(article,{ loading, error });
 
   const articleBlocks = useMemo(
   () => splitArticleIntoBlocks(article?.articleHtml),
