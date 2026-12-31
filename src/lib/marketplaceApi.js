@@ -415,6 +415,7 @@ export async function startMarketplaceCheckout({
     email,
     name,
     plan: normalizedPlan,
+    renewalMode: "manual",
     successUrl,
     cancelUrl,
     success_url: successUrl,

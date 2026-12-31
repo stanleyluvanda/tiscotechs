@@ -1350,209 +1350,177 @@ export default function StudentMarketplace() {
   const me = useMemo(() => (user ? { ...user, id: userId } : null), [user, userId]); // ✅ NEW
   const uni = user?.university || "";
 
-  // ✅ ADD HERE
   const [payOpen, setPayOpen] = useState(false);
   const [payBusy, setPayBusy] = useState(false);
-  const [payInfo, setPayInfo] = useState(null); // entitlement payload
-  const [payPlan, setPayPlan] = useState("semester"); // "month" | "semester"
-  // ✅ NEW: subscription toast popup
-  /*const [subToast, setSubToast] = useState({ open: false, type: "success", msg: "" });*/
-  const [subToast, setSubToast] = useState({
-  open: false,
-  type: "success",
-  msg: "",
-  id: 0,
+  const [payInfo, setPayInfo] = useState(null);
+  const [payPlan, setPayPlan] = useState("semester");
+  const [payReason, setPayReason] = useState("payment");
+  const [payNotice, setPayNotice] = useState("");
+  const [payLimitCount, setPayLimitCount] = useState(null);
+  const [returnSessionId, setReturnSessionId] = useState("");
+  const [billingNow, setBillingNow] = useState(Date.now);
+  const checkoutBusyRef = useRef(false);
+  const [subToast, setSubToast] = useState(() => {
+    try {
+      if (userId) {
+        const saved = JSON.parse(sessionStorage.getItem(`mk_sub_toast__${userId}`) || "null");
+        if (saved?.open) return saved;
+      }
+    } catch {}
+    return { open: false, type: "info", msg: "", id: 0 };
   });
 
-  // ✅ ADD THIS PERSIST/RESTORE BLOCK HERE (right after toast state)
   useEffect(() => {
+    if (!userId) return;
     try {
-      if (subToast?.open) {
-        sessionStorage.setItem("mk_sub_toast", JSON.stringify(subToast));
-      } else {
-        sessionStorage.removeItem("mk_sub_toast");
-      }
+      const key = `mk_sub_toast__${userId}`;
+      if (subToast?.open) sessionStorage.setItem(key, JSON.stringify(subToast));
+      else sessionStorage.removeItem(key);
     } catch {}
-  }, [subToast]);
+  }, [subToast, userId]);
 
+  function activeAccess(ent) {
+    return ent?.isPaid === true && toMs(ent.paidUntil) > Date.now();
+  }
+
+  function confirmedCheckout(ent, sessionId) {
+    return Boolean(sessionId && ent?.lastPaymentRef === sessionId &&
+      !ent?.paymentPending && activeAccess(ent));
+  }
+
+  function paymentSuccess(ent) {
+    setPayInfo(ent);
+    setPayReason("payment");
+    setPayNotice("");
+    setPayOpen(false);
+    setReturnSessionId("");
+    setSubToast({
+      open: true,
+      type: "success",
+      msg: ent.plan === "month_unlimited"
+        ? "Your 30-day Monthly access is active. You can maintain up to 30 active ads."
+        : "Your 120-day Semester access is active, with unlimited ad posting.",
+      id: Date.now(),
+    });
+  }
+
+  // Fetch once when the Marketplace opens; the return handler owns its own refresh.
   useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem("mk_sub_toast");
-      if (raw) {
-        const saved = JSON.parse(raw);
-        if (saved?.open) setSubToast(saved);
-      }
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!userId) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("paid") === "1" || params.get("canceled") === "1") return;
+    let cancelled = false;
+    getMarketplaceEntitlement(userId).then((ent) => {
+      if (!cancelled) setPayInfo(ent);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [userId]);
 
+  // Local expiry clock; no recurring entitlement API requests.
+  useEffect(() => {
+    if (!payInfo?.paidUntil) return;
+    setBillingNow(Date.now());
+    const tick = () => setBillingNow(Date.now());
+    const timer = window.setInterval(tick, 60000);
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, [payInfo?.paidUntil]);
 
   useEffect(() => {
     if (!user) navigate("/login?role=student", { replace: true });
   }, [user, navigate]);
 
 
-  // ✅ Stripe/Flutterwave return handler:
-  // - detects ?paid=1 or ?canceled=1
-  // - refreshes entitlement instantly (with retry in case webhook is slightly delayed)
-  // - auto-closes paywall on success
-  // - cleans URL (removes params) so refresh doesn't re-run
+  // A Stripe redirect is not proof of payment. Match the completed Checkout
+  // session against the authenticated backend entitlement before announcing success.
   useEffect(() => {
     if (!userId) return;
-
     const params = new URLSearchParams(location.search || "");
     const paid = params.get("paid") === "1";
     const canceled = params.get("canceled") === "1";
-
+    const sessionId = params.get("session_id") || "";
     if (!paid && !canceled) return;
-    // ✅ HARD PIN: always keep Stripe returns on the marketplace route
-  if (location.pathname !== "/student-marketplace") {
-    navigate(`/student-marketplace${location.search || ""}`, { replace: true });
-    return;
-  }
+
+    if (location.pathname !== "/student-marketplace") {
+      navigate(`/student-marketplace${location.search || ""}`, { replace: true });
+      return;
+    }
 
     let cancelled = false;
-
     const cleanUrl = () => {
       params.delete("paid");
       params.delete("canceled");
+      params.delete("session_id");
       const nextSearch = params.toString();
-      navigate(
-        { pathname: location.pathname, search: nextSearch ? `?${nextSearch}` : "" },
-        { replace: true }
-      );
+      navigate({ pathname: location.pathname, search: nextSearch ? `?${nextSearch}` : "" }, { replace: true });
     };
 
     const run = async () => {
-      // If canceled, just show paywall again and clean the URL
-      /*if (canceled) {
-        setPayBusy(false);
-        setPayOpen(true);
-        cleanUrl();
-        return;
-      }*/
       if (canceled) {
         setPayBusy(false);
-        setPayOpen(true);
-
-        // ✅ Optional: show cancel toast
-        setSubToast({
-          open: true,
-          type: "info",
-          msg: "Payment canceled. You can subscribe anytime to unlock unlimited listings.",
-           id: Date.now(),
-         })
-        /*setTimeout(() => {
-          setSubToast((t) => ({ ...t, open: false }));
-        }, 4500);*/
-
-        cleanUrl();
+        setSubToast({ open: true, type: "canceled", msg: "Checkout canceled. No new access is activated unless your payment is verified.", id: Date.now() });
+        await openPaywall("payment");
+        if (!cancelled) cleanUrl();
         return;
       }
 
-      // paid=1 path: refresh entitlement with a short retry loop
+      setReturnSessionId(sessionId);
       setPayBusy(true);
-
+      setPayReason("pending");
+      setPayNotice("We are confirming your payment. Please do not pay again.");
+      setPayOpen(true);
+      const started = Date.now();
       let lastEnt = null;
-      const start = Date.now();
-      const timeoutMs = 15000; // 15s
-      const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-
-      while (!cancelled && Date.now() - start < timeoutMs) {
+      while (!cancelled && Date.now() - started < 15000) {
         try {
           const ent = await getMarketplaceEntitlement(userId);
+          if (cancelled) return;
           lastEnt = ent;
-
-          // ✅ consider it "active" if backend returns paidUntil in the future
-          const paidUntil = ent?.paidUntil ? new Date(ent.paidUntil).getTime() : 0;
-          /*if (paidUntil && paidUntil > Date.now()) {
-            setPayInfo(ent);
-            setPayOpen(false); // ✅ close paywall automatically
-            break;
-          }*/
-          if (paidUntil && paidUntil > Date.now()) {
-            setPayInfo(ent);
-            console.log("entitlement:", ent); // ✅ TEMP (logs every retry)
-            setPayOpen(false); // ✅ close paywall automatically
-
-            // ✅ Success toast
-            setSubToast({
-              open: true,
-              type: "success",
-              msg: "Subscription successful. Marketplace Unlimited is now active.",
-               id: Date.now(),
-            });
-            /*setTimeout(() => {
-              setSubToast((t) => ({ ...t, open: false }));
-            }, 4500);*/
-
-            break;
+          setPayInfo(ent);
+          if (confirmedCheckout(ent, sessionId)) {
+            paymentSuccess(ent);
+            setPayBusy(false);
+            cleanUrl();
+            return;
           }
-
-
-
-
-        } catch (e) {
-          // ignore and retry
-        }
-
-        // retry every ~1.2s
-        await delay(1200);
+          // A legacy return without a session ID cannot confirm this payment.
+          if (!sessionId) break;
+        } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 1200));
       }
-
-      // Always store whatever we got (helps UI message)
-      if (!cancelled && lastEnt) setPayInfo(lastEnt);
-
+      if (cancelled) return;
+      if (lastEnt) setPayInfo(lastEnt);
       setPayBusy(false);
-      cleanUrl();
+      setPayNotice("Payment confirmation is still pending. Check your status before starting another payment.");
     };
-
-    run();
-
-    return () => {
-      cancelled = true;
-    };
+    void run();
+    return () => { cancelled = true; };
   }, [location.search, location.pathname, navigate, userId]);
 
-
-  // ✅ ADD THIS REMINDER EFFECT RIGHT HERE (after Stripe return handler, before Seed & load items)
   useEffect(() => {
-    if (!userId) return;
-
-    const paidUntil = payInfo?.paidUntil;
-    const status = String(payInfo?.status || "").toLowerCase();
-
-    // Only remind when active and has a future paidUntil
-    if (status && status !== "active") return;
-
-    const daysLeft = daysLeftFromPaidUntil(paidUntil);
-    if (daysLeft == null) return;
-    if (daysLeft <= 0) return;
-
-    const remindDays = new Set([10, 5, 1]);
-    if (!remindDays.has(daysLeft)) return;
-
-    // ✅ show each reminder once per subscription period
-    const key = `mk_expiry_toast__${userId}__${String(paidUntil)}__${daysLeft}`;
+    if (!userId || !payInfo?.paidUntil || payInfo?.paymentPending) return;
+    const remaining = toMs(payInfo.paidUntil) - billingNow;
+    const daysLeft = Math.ceil(remaining / (24 * 60 * 60 * 1000));
+    const expired = remaining <= 0;
+    if (!expired && ![10, 5, 1].includes(daysLeft)) return;
+    const key = `mk_expiry_toast__${userId}__${String(payInfo.paidUntil)}__${expired ? "expired" : daysLeft}`;
     try {
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, "1");
     } catch {}
-
-    const plan = String(payInfo?.plan || "");
-    const planLabel = plan.includes("month") ? "monthly subscription" : "subscription";
-
+    const label = payInfo.plan === "month_unlimited" ? "Monthly" : "Semester";
     setSubToast({
       open: true,
-      type: "info",
-      msg: `Reminder: Your ${planLabel} will expire in ${daysLeft} day${daysLeft === 1 ? "" : "s"}. You can renew to keep posting your ads.`,
+      type: expired ? "expired" : "info",
+      msg: expired
+        ? `Your ${label} access has expired. Renew to post new ads. Existing paid ads become eligible for deletion five days after expiry.`
+        : `Your ${label} access expires in ${daysLeft} day${daysLeft === 1 ? "" : "s"}. Renewal is manual; you will not be charged automatically.`,
       id: Date.now(),
     });
-  }, [payInfo?.paidUntil, payInfo?.status, payInfo?.plan, userId]);
-
-  
-
-
+  }, [payInfo?.paidUntil, payInfo?.plan, payInfo?.paymentPending, billingNow, userId]);
 
   /* ---------- Seed & load items (scoped to this university) ---------- */
   // ✅ DISABLED (no seeded items)
@@ -1627,35 +1595,119 @@ export default function StudentMarketplace() {
     }
   }
 
-  // ✅ ADD THESE TWO FUNCTIONS RIGHT HERE (directly below ensureThreadLoaded)
-  async function openPaywall() {
-    try {
-      const ent = await getMarketplaceEntitlement(userId); // ✅ canonical
-      setPayInfo(ent);
-    } catch {
-      setPayInfo(null);
+  async function openPaywall(reason = "payment", details = {}, knownEnt = null) {
+    let ent = knownEnt;
+    if (!ent) {
+      try { ent = await getMarketplaceEntitlement(userId); } catch {}
     }
+    if (ent) setPayInfo(ent);
+    const hasAccess = activeAccess(ent);
+    const isLimit = ent?.limitReached === true || (reason === "limit" && ent?.canPost !== true);
+    const pending = reason === "pending" || ent?.paymentPending === true;
+    if (!pending && hasAccess && !isLimit &&
+        (ent.plan !== "month_unlimited" || (reason === "limit" && ent.canPost === true))) {
+      setPayOpen(false);
+      setSubToast({ open: true, type: "info", msg: "Your Marketplace access is active. You can continue posting.", id: Date.now() });
+      return;
+    }
+    const nextReason = pending ? "pending" : isLimit ? "limit" :
+      (!hasAccess && (reason === "expired" || ent?.paidUntil)) ? "expired" : "payment";
+    setPayReason(nextReason);
+    setPayLimitCount(Number.isFinite(details.activeAds) ? details.activeAds : null);
+    setPayPlan("semester");
+    setPayNotice(pending ? "Your payment is being confirmed. Please do not pay again." : "");
     setPayOpen(true);
   }
 
-  async function beginCheckout(provider) {
+  function manageMyListings() {
+    setPayOpen(false);
+    setShowMine(true);
+    setSellerFilter(null);
+    setCatFilter("All");
+    setSubFilter("All");
+    setQ("");
+    setMobileSort("top");
+    setMobileMarketPanel("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function checkPaymentStatus() {
+    if (checkoutBusyRef.current || payBusy) return;
+    checkoutBusyRef.current = true;
     setPayBusy(true);
     try {
-      const out = await startMarketplaceCheckout({
-        userId, // ✅ canonical
-        provider, // "stripe" or "flutterwave"
-        plan: payPlan, // ✅ ADD THIS LINE
-        email: user?.email || "",
-        name: user?.name || user?.fullName || "Student",
-      });
-      if (out?.url) window.location.href = out.url;
-    } catch (e) {
-      alert(e?.message || "Payment start failed");
+      const ent = await getMarketplaceEntitlement(userId);
+      setPayInfo(ent);
+      if (confirmedCheckout(ent, returnSessionId)) {
+        paymentSuccess(ent);
+        const params = new URLSearchParams(location.search || "");
+        params.delete("paid"); params.delete("canceled"); params.delete("session_id");
+        navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : "" }, { replace: true });
+      } else if (!returnSessionId && activeAccess(ent) && !ent.paymentPending) {
+        setPayOpen(false);
+        setSubToast({ open: true, type: "info", msg: "Your current Marketplace access is active.", id: Date.now() });
+      } else {
+        setPayNotice("Payment confirmation is not available yet. Check again before paying.");
+      }
+    } catch {
+      setPayNotice("Could not check payment status. Please try again.");
     } finally {
+      checkoutBusyRef.current = false;
       setPayBusy(false);
     }
   }
 
+  async function beginCheckout(provider) {
+    if (checkoutBusyRef.current || payBusy || payReason === "pending") return;
+    checkoutBusyRef.current = true;
+    setPayBusy(true);
+    setPayNotice("");
+    try {
+      const out = await startMarketplaceCheckout({
+        userId,
+        provider,
+        plan: payReason === "limit" || payReason === "over-limit" ? "semester" : payPlan,
+        email: user?.email || "",
+        name: user?.name || user?.fullName || "Student",
+      });
+      if (typeof out?.url !== "string" || !out.url.startsWith("https://")) {
+        throw new Error("Checkout is not available. Please try again.");
+      }
+      window.location.assign(out.url);
+    } catch (e) {
+      const code = e?.data?.error || e?.message;
+      if (code === "PAYMENT_ACTIVATION_PENDING") {
+        setPayReason("pending");
+        setPayNotice("Your payment is being confirmed. Please do not pay again.");
+      } else if (code === "MONTHLY_PLAN_AD_LIMIT_EXCEEDED") {
+        setPayReason("over-limit");
+        setPayLimitCount(Number.isFinite(e?.data?.activeAds) ? e.data.activeAds : null);
+        setPayPlan("semester");
+      } else if (code === "SUBSCRIPTION_ALREADY_ACTIVE") {
+        setPayNotice("You already have active access. You can renew after it expires, or upgrade Monthly to Semester.");
+        try { setPayInfo(await getMarketplaceEntitlement(userId)); } catch {}
+      } else if (code === "CHECKOUT_RETRY_REQUIRED") {
+        setPayNotice("Please retry your existing Checkout. Do not open another payment page.");
+      } else if (code === "MARKETPLACE_MAINTENANCE") {
+        setPayNotice("Marketplace payments are temporarily unavailable. Please try again shortly.");
+      } else {
+        setPayNotice(e?.data?.message || e?.message || "Payment could not be started. Please try again.");
+      }
+    } finally {
+      checkoutBusyRef.current = false;
+      setPayBusy(false);
+    }
+  }
+
+  const paidAccessActive = activeAccess(payInfo);
+  const monthlyAccessActive = paidAccessActive && payInfo?.plan === "month_unlimited";
+  const semesterAccessActive = paidAccessActive && payInfo?.plan === "semester_unlimited";
+  const limitModal = payReason === "limit";
+  const overLimitModal = payReason === "over-limit";
+  const pendingModal = payReason === "pending";
+  const expiredModal = payReason === "expired";
+  const displayAdCount = payLimitCount ?? (Number.isFinite(payInfo?.activeAds) ? payInfo.activeAds : null);
+  const monthlyUnavailable = limitModal || overLimitModal || monthlyAccessActive || semesterAccessActive;
 
 // ✅ ADD onReport HERE (inside StudentMarketplace)
 // ✅ Hardened onReport (drop-in replacement)
@@ -2027,6 +2079,10 @@ useEffect(() => {
 
   /* ---------- Composer ---------- */
   const [openComposer, setOpenComposer] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  const createBusyRef = useRef(false);
+  const deletedListingIdsRef = useRef(new Set());
+  const deletingListingIdsRef = useRef(new Set());
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("$");
@@ -2117,74 +2173,71 @@ useEffect(() => {
 
   const onCreate = async (e) => {
     e.preventDefault();
-    if (!title.trim() || !price) return;
-
-    const imgs = await persistAttachments(photos);
-    const tempId = `m${Date.now()}`;
-
-    const myProgram =
-      user?.program || user?.academicProgram || user?.programName || user?.selectedProgram || "";
-
-    const myPhoto =
-      user?.photoUrl ||
-      user?.avatarUrl ||
-      user?.profileImageUrl ||
-      user?.profilePhotoUrl ||
-      "";
-
-    const baseItem = {
-      title: title.trim(),
-      price: Number(price),
-      currency: (currency || "").slice(0, 4),
-      mainCategory,
-      subCategory: CATEGORY_MAP[mainCategory]?.length ? subCategory : "",
-      condition,
-      description: desc.trim(),
-      images: imgs,
-      likes: 0,
-      saved: false,
-      comments: [],
-
-      sellerMobile: sellerMobile.trim(),
-      sellerWhatsapp: sellerWhatsapp.trim(),
-      sellerLocation: sellerLocation.trim(),
-      listingLabel,
-
-      seller: {
-        id: userId, // ✅ canonical
-        name: user?.name || user?.fullName || "Student",
-        program: myProgram,
-        photoUrl: myPhoto,
-      },
-
-      university: uni,
-      createdAt: Date.now(),
-      deleted: false,
-    };
-
-    const newItem = {
-      id: tempId,
-      scope: MARKETPLACE_SCOPE,
-      ...baseItem,
-    };
-
-    setItems((prev) => [newItem, ...prev]);
-
-    setOpenComposer(false);
-    setTitle("");
-    setPrice("");
-    setDesc("");
-    setPhotos([]);
-    setCurrency("$");
-    setMainCategory(MAIN_CATEGORIES[0]);
-    setSubCategory(CATEGORY_MAP[MAIN_CATEGORIES[0]][0] || "");
-    setCondition("");
-    setSellerMobile("");
-    setSellerWhatsapp("");
-    setSellerLocation("");
-    setListingLabel("");
+    if (!title.trim() || !price || createBusyRef.current) return;
+    createBusyRef.current = true;
+    setCreateBusy(true);
 
     try {
+      // Recheck only known blocked/expired access before uploading attachments.
+      // The create endpoint remains the authority even when local state is stale.
+      if (payInfo && (payInfo.canPost === false || payInfo.paymentPending ||
+          (payInfo.paidUntil && toMs(payInfo.paidUntil) <= Date.now()))) {
+        const ent = await getMarketplaceEntitlement(userId);
+        setPayInfo(ent);
+        if (ent?.canPost === false || ent?.paymentPending) {
+          await openPaywall(ent.paymentPending ? "pending" : ent.limitReached ? "limit" : "payment", {}, ent);
+          return;
+        }
+      }
+      const imgs = await persistAttachments(photos);
+      const tempId = `m${Date.now()}`;
+
+      const myProgram =
+        user?.program || user?.academicProgram || user?.programName || user?.selectedProgram || "";
+
+      const myPhoto =
+        user?.photoUrl ||
+        user?.avatarUrl ||
+        user?.profileImageUrl ||
+        user?.profilePhotoUrl ||
+        "";
+
+      const baseItem = {
+        title: title.trim(),
+        price: Number(price),
+        currency: (currency || "").slice(0, 4),
+        mainCategory,
+        subCategory: CATEGORY_MAP[mainCategory]?.length ? subCategory : "",
+        condition,
+        description: desc.trim(),
+        images: imgs,
+        likes: 0,
+        saved: false,
+        comments: [],
+
+        sellerMobile: sellerMobile.trim(),
+        sellerWhatsapp: sellerWhatsapp.trim(),
+        sellerLocation: sellerLocation.trim(),
+        listingLabel,
+
+        seller: {
+          id: userId, // ✅ canonical
+          name: user?.name || user?.fullName || "Student",
+          program: myProgram,
+          photoUrl: myPhoto,
+        },
+
+        university: uni,
+        createdAt: Date.now(),
+        deleted: false,
+      };
+
+      const newItem = {
+        id: tempId,
+        scope: MARKETPLACE_SCOPE,
+        ...baseItem,
+      };
+
       const saved = await createMarketplaceItem({
         title: baseItem.title,
         description: baseItem.description,
@@ -2204,49 +2257,62 @@ useEffect(() => {
         location: uni || null,
       });
 
-      if (saved && typeof saved === "object") {
-        setItems((prev = []) =>
-          prev.map((i) => {
-            if (i.id !== tempId) return i;
+      if (!saved?.id) throw new Error("Your listing could not be confirmed. Please check My listings before retrying.");
 
-            const merged = { ...i, ...saved };
+      const merged = { ...newItem, ...saved, id: saved.id };
+      if (saved.price == null) merged.price = newItem.price;
+      if (saved.currency == null) merged.currency = newItem.currency;
+      if (!Array.isArray(saved.images)) merged.images = newItem.images;
+      if (!saved.seller) merged.seller = newItem.seller;
+      merged.createdAt = saved.createdAt || saved.created_at || newItem.createdAt;
+      merged.comments = [];
 
-            if (saved.price == null) merged.price = i.price;
-            if (saved.currency == null) merged.currency = i.currency;
+      setItems((prev = []) => [merged, ...prev.filter((i) => i.id !== merged.id)]);
+      setOpenComposer(false);
+      setTitle("");
+      setPrice("");
+      setDesc("");
+      setPhotos([]);
+      setCurrency("$");
+      setMainCategory(MAIN_CATEGORIES[0]);
+      setSubCategory(CATEGORY_MAP[MAIN_CATEGORIES[0]][0] || "");
+      setCondition("");
+      setSellerMobile("");
+      setSellerWhatsapp("");
+      setSellerLocation("");
+      setListingLabel("");
 
-            if (saved.description != null) merged.description = saved.description;
-
-            if (Array.isArray(saved.images)) merged.images = saved.images;
-            else merged.images = i.images;
-
-            if (!saved.seller) merged.seller = i.seller;
-
-            merged.createdAt = saved.createdAt || saved.created_at || i.createdAt;
-
-            if (saved.id && saved.id !== tempId) merged.id = saved.id;
-
-            // feed comments remain empty (threads loaded lazily)
-            merged.comments = [];
-
-            return merged;
-          })
-        );
-      }
+      // Keep the local allowance hint current without a new request per ad.
+      setPayInfo((prev) => {
+        if (!prev) return prev;
+        if (activeAccess(prev) && prev.plan === "month_unlimited" && Number.isFinite(prev.activeAds)) {
+          const activeAds = prev.activeAds + 1;
+          return { ...prev, activeAds, limitReached: activeAds >= 30, canPost: activeAds < 30 };
+        }
+        if (!prev.isPaid && prev.freeRemaining > 0) {
+          return { ...prev, freeRemaining: 0, canPost: false };
+        }
+        return prev;
+      });
     } catch (err) {
-    
-      
-      // ✅ If backend blocks (402) show paywall
-      const isPaywall =
-        err?.status === 402 ||
-        err?.data?.error === "PAYMENT_REQUIRED" ||
-        String(err?.message || "").includes("PAYMENT_REQUIRED");
-
-      if (isPaywall) {
-        await openPaywall();
-        return;
+      const code = err?.data?.error || err?.message;
+      if (code === "MONTHLY_AD_LIMIT_REACHED") {
+        await openPaywall("limit", err?.data || {});
+      } else if (code === "PAYMENT_ACTIVATION_PENDING") {
+        await openPaywall("pending");
+      } else if (err?.status === 402 || code === "PAYMENT_REQUIRED") {
+        await openPaywall("payment");
+      } else {
+        console.error("[StudentMarketplace] createMarketplaceItem failed", err);
+        alert(code === "MARKETPLACE_MAINTENANCE"
+          ? "Marketplace posting is temporarily unavailable. Your draft has been kept."
+          : code === "LISTING_TRANSACTION_CONFLICT"
+            ? "Your listing was not posted. Please retry."
+            : (err?.data?.message || err?.message || "Could not post your listing. Please try again."));
       }
-
-      console.error("[StudentMarketplace] createMarketplaceItem failed", err);
+    } finally {
+      createBusyRef.current = false;
+      setCreateBusy(false);
     }
   };
 
@@ -2275,7 +2341,8 @@ useEffect(() => {
     );*/
 
   const visibleItems = items
-  .filter((i) => !i.deleted)
+  .filter((i) => !i.deleted && !deletedListingIdsRef.current.has(i.id))
+  .filter((i) => !Number(i.ttl || 0) || Number(i.ttl) > Math.floor(Date.now() / 1000))
   .filter((i) => i.university === uni);
 
 /*const filtered = visibleItems
@@ -2438,11 +2505,22 @@ const filtered =
   };
 
   const deleteListing = async (id) => {
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, deleted: true } : i)));
+    if (deletingListingIdsRef.current.has(id)) return;
+    deletingListingIdsRef.current.add(id);
     try {
       await deleteMarketplaceItem(id);
+      deletedListingIdsRef.current.add(id);
+      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, deleted: true } : i)));
+      setPayInfo((prev) => {
+        if (!activeAccess(prev) || prev.plan !== "month_unlimited" || !Number.isFinite(prev.activeAds)) return prev;
+        const activeAds = Math.max(0, prev.activeAds - 1);
+        return { ...prev, activeAds, limitReached: activeAds >= 30, canPost: !prev.paymentPending && activeAds < 30 };
+      });
     } catch (err) {
       console.error("[StudentMarketplace] deleteMarketplaceItem failed", err);
+      alert(err?.data?.message || "Could not delete this listing. Please try again.");
+    } finally {
+      deletingListingIdsRef.current.delete(id);
     }
   };
 
@@ -3029,6 +3107,7 @@ const filtered =
   <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-end">
     <button
       type="button"
+      disabled={createBusy}
       onClick={() => {
         setOpenComposer(false);
         setTitle("");
@@ -3050,9 +3129,10 @@ const filtered =
 
     <button
       type="submit"
-      className="rounded-full bg-blue-600 text-white px-4 py-3 sm:py-2 text-sm font-semibold hover:bg-blue-700"
+      disabled={createBusy}
+      className="rounded-full bg-blue-600 text-white px-4 py-3 sm:py-2 text-sm font-semibold hover:bg-blue-700 disabled:opacity-60"
     >
-      Post
+      {createBusy ? "Posting…" : "Post"}
     </button>
   </div>
 </form>
@@ -3859,15 +3939,21 @@ const filtered =
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-slate-900">
                     {/*{subToast.type === "success" ? "Subscription successful" : "Payment canceled"}*/}
-                    {subToast.type === "success"
-                       ? "Subscription successful"
-                        : subToast.type === "info"
-                       ? "Subscription reminder"
-                        : "Payment canceled"}
+                    {subToast.type === "success" ? "Payment confirmed" :
+                      subToast.type === "expired" ? "Marketplace access expired" :
+                      subToast.type === "canceled" ? "Checkout canceled" : "Marketplace reminder"}
                   </div>
                   <div className="mt-0.5 text-xs text-slate-600">
                     {subToast.msg}
                   </div>
+                  {subToast.type === "expired" && (
+                    <button type="button" onClick={() => {
+                      setSubToast((t) => ({ ...t, open: false }));
+                      void openPaywall("expired");
+                    }} className="mt-2 text-xs font-semibold text-blue-700 underline">
+                      Renew access
+                    </button>
+                  )}
                 </div>
 
               
@@ -3890,8 +3976,6 @@ const filtered =
   
 
 {/* ✅ PAYWALL MODAL (inserted right before the page wrapper closes) */}
-
-{/* ✅ PAYWALL MODAL (inserted right before the page wrapper closes) */}
 {payOpen && (
   <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-[2px]">
     <div className="h-[100dvh] overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 sm:py-8">
@@ -3908,10 +3992,18 @@ const filtered =
                 Welcome to University Students' Marketplace
               </div>
               <div className="text-xl sm:text-2xl font-bold leading-tight">
-                Subscribe to Marketplace Unlimited
+                {pendingModal ? "Confirming your payment" :
+                  limitModal ? "Monthly ad limit reached" :
+                  overLimitModal ? "Monthly plan limit exceeded" :
+                  expiredModal ? "Renew Marketplace access" : "Choose Marketplace access"}
               </div>
               <div className="mt-1 text-sm text-white/90">
-                Reach your fellow students as your immediate market — faster, easier, and trusted.
+                {pendingModal ? "Please wait while we verify your payment." :
+                  limitModal ? "You have reached your limit of 30 active ads." :
+                  overLimitModal ? "The Monthly plan allows a maximum of 30 active ads." :
+                  expiredModal ? "Your paid access has expired. Choose a plan to continue posting." :
+                  monthlyAccessActive ? "You can upgrade to Semester for unlimited ad posting." :
+                  "Choose a plan to continue posting after your free listing."}
               </div>
             </div>
           </div>
@@ -3919,6 +4011,21 @@ const filtered =
 
         {/* Body */}
         <div className="px-4 py-5 pb-28 sm:px-6 sm:py-6 sm:pb-6">
+          {pendingModal ? (
+            <div role="status" className="space-y-4">
+              <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">{payNotice || "Payment verification is pending. Please do not pay again."}</p>
+              <button type="button" disabled={payBusy} onClick={checkPaymentStatus} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{payBusy ? "Checking…" : "Check payment status"}</button>
+              <button type="button" disabled={payBusy} onClick={() => setPayOpen(false)} className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm disabled:opacity-60">Close</button>
+            </div>
+          ) : (
+          <>
+          {(limitModal || overLimitModal) && (
+            <div role="alert" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-800">
+              <p className="font-semibold">{displayAdCount !== null ? `${displayAdCount} / 30 active ads` : "30 active ads"}</p>
+              <p className="mt-1">{limitModal ? "Delete one or more existing ads to make space for new listings, or upgrade to Semester for unlimited ad posting." : "Delete ads until you have 30 or fewer, or choose Semester for unlimited ads."}</p>
+              <button type="button" disabled={payBusy} onClick={manageMyListings} className="mt-3 rounded-xl border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-800 hover:bg-slate-50">Manage My Listings</button>
+            </div>
+          )}
           {/* Value cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
@@ -3935,7 +4042,7 @@ const filtered =
                 ⚡ Speed
               </div>
               <div className="mt-1 text-xs text-slate-600">
-                Post without limits and respond to buyers instantly.
+                Post ads and respond to buyers instantly.
               </div>
             </div>
 
@@ -3944,7 +4051,7 @@ const filtered =
                 🎓 Semester Access
               </div>
               <div className="mt-1 text-xs text-slate-600">
-                Unlimited listings for one semester.
+                Unlimited listings for 120 days.
               </div>
             </div>
           </div>
@@ -3955,7 +4062,9 @@ const filtered =
               <button
                 type="button"
                 onClick={() => setPayPlan("month")}
-                className={`rounded-2xl border p-4 text-left ${
+                disabled={payBusy || monthlyUnavailable}
+                aria-pressed={payPlan === "month" && !monthlyUnavailable}
+                className={`rounded-2xl border p-4 text-left disabled:opacity-50 disabled:cursor-not-allowed ${
                   payPlan === "month"
                     ? "border-blue-600 bg-blue-50"
                     : "border-slate-200 bg-white hover:bg-slate-50"
@@ -3964,11 +4073,12 @@ const filtered =
                 <div className="flex flex-col gap-1">
                   <div className="text-sm font-semibold text-slate-900">Monthly</div>
                   <div className="text-xs text-slate-600">
-                    You’ve used your 1 free listing. Unlock unlimited listings for <b>1 month</b>.
+                    Up to <b>30 active ads for 30 days</b>. Delete ads to make space for new listings.
+                    {monthlyUnavailable && <span className="mt-1 block font-semibold">{monthlyAccessActive ? "Current plan" : "Not available for this purchase"}</span>}
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="text-xs text-slate-500">Subscription</div>
+                  <div className="text-xs text-slate-500">One-time payment</div>
                   <div className="text-2xl font-extrabold text-slate-900">$39.99</div>
                 </div>
               </button>
@@ -3976,7 +4086,9 @@ const filtered =
               <button
                 type="button"
                 onClick={() => setPayPlan("semester")}
-                className={`rounded-2xl border p-4 text-left ${
+                disabled={payBusy || semesterAccessActive}
+                aria-pressed={payPlan === "semester"}
+                className={`rounded-2xl border p-4 text-left disabled:opacity-50 disabled:cursor-not-allowed ${
                   payPlan === "semester"
                     ? "border-blue-600 bg-blue-50"
                     : "border-slate-200 bg-white hover:bg-slate-50"
@@ -3985,32 +4097,37 @@ const filtered =
                 <div className="flex flex-col gap-1">
                   <div className="text-sm font-semibold text-slate-900">Semester</div>
                   <div className="text-xs text-slate-600">
-                    You’ve used your 1 free listing. Unlock unlimited listings for <b>one semester</b>.
+                    <b>Unlimited ads for 120 days.</b>
+                    {monthlyAccessActive && <span className="mt-1 block">Upgrade for the full semester price and start a new 120-day period.</span>}
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="text-xs text-slate-500">Subscription</div>
+                  <div className="text-xs text-slate-500">One-time payment</div>
                   <div className="text-2xl font-extrabold text-slate-900">$99.99</div>
                 </div>
               </button>
             </div>
 
             <div className="mt-3 text-xs text-slate-500">
-              {payInfo?.paidUntil
-                ? `Current access ends: ${new Date(payInfo.paidUntil).toLocaleString()}`
-                : "🔒 Secure checkout. Subscription activates instantly after payment."}
+              {paidAccessActive
+                ? `Current access ends: ${new Date(toMs(payInfo.paidUntil)).toLocaleString()}`
+                : payInfo?.paidUntil ? `Previous access expired: ${new Date(toMs(payInfo.paidUntil)).toLocaleString()}` : "Secure Stripe Checkout."}
+              <p className="mt-2 font-semibold text-slate-700">No automatic renewal or automatic charges. Access activates after payment is verified.</p>
+              <p className="mt-1">After access expires, new ads require renewal. Existing paid ads have a five-day deletion grace period.</p>
             </div>
           </div>
 
           {/* Actions */}
+          {payNotice && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{payNotice}</p>}
           <div className="mt-5 grid grid-cols-1 gap-2">
             <button
-              disabled={payBusy}
+              type="button"
+              disabled={payBusy || semesterAccessActive || (payPlan === "month" && monthlyUnavailable)}
               onClick={() => beginCheckout("stripe")}
               className="w-full rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-3 text-sm font-semibold shadow hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2"
             >
               <span className="text-base">💳</span>
-              Subscribe with Card (Stripe)
+              {payBusy ? "Opening secure Checkout…" : monthlyAccessActive || limitModal ? "Upgrade to Semester — $99.99" : `Pay ${payPlan === "month" ? "$39.99" : "$99.99"} with Card (Stripe)`}
             </button>
 
             {/*<button
@@ -4033,8 +4150,10 @@ const filtered =
           </div>
 
           <div className="mt-4 text-[11px] text-slate-500 text-center">
-            By subscribing, you agree to the marketplace rules and safety guidelines.
+            By purchasing access, you agree to the marketplace rules and safety guidelines.
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>
