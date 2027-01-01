@@ -1044,9 +1044,16 @@ const trackScholarship = (id, type) => {
 
 
 
-       <div className={publicAdClass("grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]", "xl:grid-cols-[220px_minmax(0,1fr)_300px]", !loading && !err && items.length > 0)}>
+       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
 <BannerAdPortal enabled={!loading && !err && items.length > 0} />
-{platformAdsLayoutEnabled() && !loading && !err && items.length > 0 && <aside className="hidden xl:block min-w-0"><AcademicLeftAdRail placement="sidebar"  tall={items.length >= 5} contentCount={items.length} /></aside>}
+<aside
+  className="hidden xl:block min-w-0"
+  aria-hidden={!platformAdsLayoutEnabled() || loading || !!err || items.length === 0}
+>
+  {platformAdsLayoutEnabled() && !loading && !err && items.length > 0 && (
+    <AcademicLeftAdRail placement="sidebar" tall={items.length >= 5} contentCount={items.length} />
+  )}
+</aside>
 
   {/* LEFT VERTICAL ADS */}
   {/*<aside className="hidden xl:block">
