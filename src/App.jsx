@@ -398,12 +398,12 @@ export default function App() {
           <Route path="/auth/callback" element={<AuthCallback />} />
 
           <Route element={<RequireRole role="lecturer" redirectTo="/login" />}>
-            <Route path="/lecturer/dashboard" element={<LecturerDashboard />} />
+            <Route path="/lecturer/dashboard/messages?" element={<LecturerDashboard />} />
             <Route path="/lecturer/messages" element={<LecturerMessages />} />
           </Route>
 
           <Route element={<RequireRole role="student" redirectTo="/login" />}>
-            <Route path="/student/dashboard" element={<StudentDashboard />} />
+            <Route path="/student/dashboard/messages?" element={<StudentDashboard />} />
             <Route path="/student/video-tips" element={<VideoTips />} />
             <Route path="/marketplace" element={<StudentMarketplace />} />
             <Route path="/student-marketplace" element={<StudentMarketplace />} />

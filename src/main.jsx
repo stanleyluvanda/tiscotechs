@@ -8,7 +8,6 @@ import "aws-amplify/auth/enable-oauth-listener";
 import "./index.css";
 
 import App from "./App.jsx";
-import BannerAdPortal from "./components/BannerAdPortal.jsx";
 import AccountDeletionCompletion from "./components/account/AccountDeletionCompletion.jsx";
 
 // SuperTokens session management
@@ -71,7 +70,6 @@ if (!container) {
 createRoot(container).render(
   <React.StrictMode>
     <App />
-    <BannerAdPortal />
     <AccountDeletionCompletion />
   </React.StrictMode>
 );

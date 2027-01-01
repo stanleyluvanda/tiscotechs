@@ -1,13 +1,17 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd";
+
 
 
 
 export default function ScholarshipTipsInterviewQuestions() {
   return (
     <main className="min-h-screen bg-white text-slate-900">
+<BannerAdPortal />
+
       {/* ARTICLE SUBNAV */}
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm">
         <div className="mx-auto flex max-w-6xl items-center gap-4">
@@ -23,8 +27,10 @@ export default function ScholarshipTipsInterviewQuestions() {
         </div>
       </div>
 
-      <section className="mx-auto grid max-w-6xl gap-12 px-4 py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:px-8">
-        <article className="max-w-3xl">
+      <section className={publicAdClass("mx-auto grid max-w-6xl gap-12 px-4 py-16 lg:grid-cols-[minmax(0,1fr)_320px] lg:px-8", "2xl:max-w-[1500px] 2xl:grid-cols-[200px_minmax(0,1fr)_320px] 2xl:gap-6", true)}>
+<PublicLeftAd tall repeat={1} />
+
+        <article className={publicAdClass("max-w-3xl", "2xl:w-full 2xl:min-w-0 2xl:max-w-none", true)}>
           <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#D4AF37]">
             Interview Preparation
           </p>
@@ -59,16 +65,10 @@ export default function ScholarshipTipsInterviewQuestions() {
   src="https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=1200&q=80"
   alt="Student preparing for a scholarship interview"
  
-  className="mt-8 mb-2 h-[260px] w-full rounded-2xl object-cover shadow-sm md:h-[380px]"
+  className="mt-8 mb-2 h-[260px] w-full rounded-lg object-cover shadow-sm md:h-[380px]"
 />
 
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="mx-auto mt-4 mb-2 max-w-[720px] bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+<PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
           <section className="mt-2">
             <p className="font-serif text-2xl leading-10 text-slate-800 first-letter:float-left first-letter:mr-4 first-letter:font-serif first-letter:text-8xl first-letter:font-bold first-letter:leading-[0.85] first-letter:text-[#163A70]">
@@ -154,14 +154,9 @@ export default function ScholarshipTipsInterviewQuestions() {
               </p>
             </div>
           </section>
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
-          <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="mx-auto my-10 max-w-[720px] bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
           <section id="checklist" className="mt-14">
             <h2 className="border-b border-slate-200 pb-4 font-serif text-3xl font-bold text-slate-950">
@@ -187,7 +182,7 @@ export default function ScholarshipTipsInterviewQuestions() {
         </article>
 
         <aside className="hidden lg:block">
-          <div className="sticky top-24 space-y-5">
+          <div className={platformAdsLayoutEnabled() ? "space-y-5" : "sticky top-24 space-y-5"}>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
               <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500">
                 In this article
@@ -250,17 +245,13 @@ export default function ScholarshipTipsInterviewQuestions() {
               </div>
             </div>
 
-            <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="mx-auto max-w-[320px] bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
             
           </div>
-         </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
+</aside>
       </section>
 
       <section className="w-full bg-[#163A70] text-white">

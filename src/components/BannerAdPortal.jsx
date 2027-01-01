@@ -1,89 +1,43 @@
-// src/components/BannerAdPortal.jsx
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useInRouterContext } from "react-router-dom";
-import GoogleBannerAd from "./GoogleBannerAd";
+import { useLocation } from "react-router-dom";
+import PlatformGoogleAd, { platformAdsLayoutEnabled } from "./PlatformGoogleAd.jsx";
 
-/**
- * AdSense-safe banner portal
- * - Renders only on approved routes
- * - Never renders on login, forgot-password, messages, admin forms, etc.
- * - Uses the existing #ad-banner host without changing backend or layout logic
- */
-
-const EXACT_ROUTES = new Set([
-  "/home",
-  "/scholarship",
-  "/study-in-us",
-  "/edufinancing",
-  "/funded-graduate-admission",
+const PUBLIC_HUBS = new Set([
+  "/platform/global",
+  "/platform/country",
+  "/platform/university",
   "/marketplace",
   "/student-marketplace",
-  "/platform/global",
-  "/platform/university",
+  "/platform/books",
+  "/student/video-tips",
+  "/student/dashboard", "/lecturer/dashboard",
+  "/", "/home", "/scholarships", "/scholarship", "/fellowships", "/fellowship",
+  "/funded-graduate-admission", "/international-student-news", "/scholarship-tips",
+  "/edufinancing", "/study-in-us", "/stem-programs", "/stem-mba-guide",
+  "/scholarship-tips/how-to-write-winning-sop",
+  "/scholarship-tips/recommendation-letters",
+  "/scholarship-tips/research-proposal",
+  "/scholarship-tips/scholarship-cv",
+  "/scholarship-tips/interview-preparation",
+  "/scholarship-tips/fully-funded-masters-phd-guide",
+  "/scholarship-tips/staying-on-track-abroad",
 ]);
+const PUBLIC_DETAIL = /^\/(?:scholarship|fellowship|funded-graduate-admission|international-student-news)\/[^/]+$/;
 
-const PREFIX_ROUTES = [
-  "/scholarship/",
-  "/funded-graduate-admission/",
-];
-
-export default function BannerAdPortal({ canShow = true }) {
-  const inRouter = useInRouterContext();
-  const pathname = inRouter ? useLocation().pathname : "";
-  const [host, setHost] = useState(null);
-  const containerRef = useRef(null);
-
-  const isAllowedRoute = useMemo(() => {
-    if (!pathname) return false;
-    if (EXACT_ROUTES.has(pathname)) return true;
-    return PREFIX_ROUTES.some((prefix) => pathname.startsWith(prefix));
-  }, [pathname]);
-
+export default function BannerAdPortal({enabled = true, canShow = true, video = false}) {
+  const {pathname} = useLocation();
+  const route = pathname.replace(/\/+$/, "") || "/";
+  const allowed = enabled && canShow && platformAdsLayoutEnabled(video) &&
+    (PUBLIC_HUBS.has(route) || PUBLIC_DETAIL.test(route));
+  const [host,setHost] = useState(null);
   useEffect(() => {
-    const el = document.getElementById("ad-banner");
-    if (!el) return;
-
-    if (!inRouter || !isAllowedRoute || !canShow) {
-      el.style.display = "none";
-      setHost(null);
-      return;
-    }
-
-    el.style.display = "";
-    setHost(el);
-  }, [inRouter, isAllowedRoute, canShow]);
-
-  useEffect(() => {
-    if (!host || !containerRef.current) return;
-
-    const hiddenSiblings = [];
-
-    Array.from(host.children).forEach((child) => {
-      if (child !== containerRef.current) {
-        hiddenSiblings.push(child);
-        child.style.display = "none";
-      }
-    });
-
-    return () => {
-      hiddenSiblings.forEach((child) => {
-        child.style.display = "";
-      });
-    };
-  }, [host]);
-
-  if (!inRouter || !isAllowedRoute || !canShow || !host) {
-    return null;
-  }
-
+    if (!allowed) { setHost(null); return; }
+    setHost(document.getElementById("ad-banner"));
+  }, [allowed, route]);
+  if (!allowed || !host) return null;
   return createPortal(
-    <div
-      ref={containerRef}
-      className="h-full w-full flex items-center justify-center"
-    >
-      <GoogleBannerAd />
-    </div>,
+    <PlatformGoogleAd key={route} placement="banner" slot="4919459228" format="horizontal" video={video} />,
     host
   );
 }

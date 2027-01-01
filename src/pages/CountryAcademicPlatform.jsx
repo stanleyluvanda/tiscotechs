@@ -5,7 +5,9 @@ import FormerMemberAvatar from "../components/FormerMemberAvatar";
 /*import { useEffect, useMemo, useRef, useState, memo, forwardRef } from "react";*/
 import { useEffect, useMemo, useRef, useState, memo, forwardRef, Fragment } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+import PlatformGoogleAd from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 import AcademicArchiveFeed from "../components/AcademicArchiveFeed.jsx";
 import AttachmentUploader from "../components/upload/AttachmentUploader.jsx";
 import { reportContent } from "../lib/moderationApi.js"; // adjust path
@@ -4417,16 +4419,9 @@ aria-expanded={open}
 
            {/* Normal Google Ad card */}
            {/*<GoogleSidebarAd />*/}
-           <GoogleSidebarAd keepPlaceholder={false} />
+           <AcademicLeftAdRail placement="sidebar"  tall={(sorted)?.length >= 3}  contentCount={(sorted)?.length} />
            
-           {/* Sticky Google Ad card */}
-           <div
-             className="sticky top-[160px] pt-2 overflow-hidden"
-             style={{ maxHeight: "calc(100vh - 160px - 24px)" }} // 24px bottom gap
-           >
-             {/*<GoogleSidebarAd />*/}
-             <GoogleSidebarAd keepPlaceholder={false} />
-           </div>
+
         </aside>
 
         {/* CENTER */}
@@ -4850,7 +4845,10 @@ aria-expanded={open}
   </div>
 </div>
 
-          {sorted.map((post, idx) => (
+          {((bannerRows) => (
+    <>
+      <BannerAdPortal enabled={bannerRows.length > 0} />
+      {bannerRows.map((post, idx) => (
   <Fragment key={post.id}>
     <Card
       className="p-0"
@@ -5017,13 +5015,12 @@ aria-expanded={open}
               </div>
             </Card>
              {(idx + 1) % 5 === 0 ? (
-      <GoogleSidebarAd
-        className="w-full"
-        keepPlaceholder={false}
-      />
+      <PlatformGoogleAd placement="feed" />
     ) : null}
   </Fragment>
           ))}
+    </>
+  ))(sorted)}
 
 
          {nextCursor && (
@@ -5137,7 +5134,7 @@ aria-expanded={open}
                     Student Market Place
                   </Link>
                   <Link
-                    to="/student-dashboard?tab=profile"
+                    to="/student/dashboard?tab=profile"
                     className="inline-flex items-center justify-center w-full rounded px-3 py-1.5 border border-slate-200 hover:bg-slate-50"
                   >
                     Back to dashboard
@@ -5149,16 +5146,9 @@ aria-expanded={open}
 
          {/* Normal Google Ad card */}
          {/*<GoogleSidebarAd />*/}
-         <GoogleSidebarAd keepPlaceholder={false} />
+         <PlatformGoogleAd placement="sidebar" sticky  tall={(sorted)?.length >= 3} />
          
-         {/* Sticky Google Ad card */}
-         <div
-           className="sticky top-[160px] pt-2 overflow-hidden"
-           style={{ maxHeight: "calc(100vh - 160px - 24px)" }} // 24px bottom gap
-         >
-           {/*<GoogleSidebarAd />*/}
-           <GoogleSidebarAd keepPlaceholder={false} />
-         </div>
+
         </aside>
       </main>
 

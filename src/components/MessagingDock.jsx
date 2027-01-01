@@ -146,7 +146,7 @@ function MessagingLecturerBadges({record}) {
   );
 }
 
-export default function MessagingDock({me}) {
+export default function MessagingDock({me, workspace}) {
   const accountKey=JSON.stringify([safeStr(me?.email),safeStr(me?.role),makeScopeKey(me),safeStr(me?.userId)]);
   const [auth,setAuth]=useState({key:"",id:""});
   const boundAccount=useRef({key:"",id:"",invalid:false});
@@ -185,14 +185,15 @@ export default function MessagingDock({me}) {
     };
   },[accountKey]);
   if(auth.key!==accountKey||!validMessagingId(auth.id))return null;
-  return <MessagingDockSession key={accountKey+"|"+auth.id} me={me} userId={auth.id}
+  return <MessagingDockSession key={accountKey+"|"+auth.id} me={me} userId={auth.id} workspace={workspace}
     onInvalidSession={()=>{boundAccount.current.invalid=true;clearMessagingDirectory();setAuth({key:accountKey,id:""});}} />;
 }
 
-function MessagingDockSession({me,userId,onInvalidSession}) {
+function MessagingDockSession({me,userId,onInvalidSession,workspace}) {
   const myRole=safeStr(me?.role);
   const scopeKey=makeScopeKey(me);
-  const [open,setOpen]=useState(false);
+  const [localOpen,setOpen]=useState(false);
+  const open=workspace ? workspace.active : localOpen;
   const [tab,setTab]=useState("focused");
   const [q,setQ]=useState("");
   const [people,setPeople]=useState([]);
@@ -202,7 +203,8 @@ function MessagingDockSession({me,userId,onInvalidSession}) {
   const [threads,setThreads]=useState([]);
   const [active,setActive]=useState(null);
   const [msgs,setMsgs]=useState([]);
-  const [chatOpen,setChatOpen]=useState(false);
+  const [chatRequested,setChatOpen]=useState(false);
+  const chatOpen=workspace ? workspace.active && chatRequested : chatRequested;
   const [attachOpen,setAttachOpen]=useState(false);
   const [msgText,setMsgText]=useState("");
   const [composerExpanded,setComposerExpanded]=useState(false);
@@ -573,11 +575,11 @@ function myOnlineNow() {
   return (
       /*<div className="fixed bottom-4 right-[160px] z-50">*/
      
-      <div className="fixed bottom-4 right-3 sm:right-[160px] z-50">
+      <div className={workspace?.active ? "mx-auto flex w-full max-w-[1040px] min-w-0 flex-col gap-3 px-3 pb-8 pt-4 sm:px-5 lg:flex-row-reverse lg:items-start" : "fixed bottom-4 right-3 sm:right-[160px] z-50"}>
       {/* collapsed pill */}
       {!open && (
         <button
-          onClick={() => setOpen(true)}
+          onClick={() => workspace ? workspace.open() : setOpen(true)}
           /*className="flex items-center gap-2 rounded-full bg-white shadow-lg border border-slate-200 px-3 py-2"*/
           className="flex items-center gap-2 rounded-full bg-white shadow-lg border border-slate-200 px-3 py-2 max-sm:mr-[64px]"
         >
@@ -613,7 +615,7 @@ function myOnlineNow() {
       {open && (
         /*<div className="w-[320px] h-[540px] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col">*/
         /*<div className="w-[320px] max-w-[calc(100vw-24px)] h-[min(540px,calc(100vh-110px))] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col">*/
-        <div className="w-[calc(100vw-24px)] sm:w-[320px] h-[min(540px,calc(100vh-110px))] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+        <div className={workspace?.active ? ("w-full lg:w-[320px] lg:shrink-0 h-[min(540px,calc(100dvh-150px))] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex-col " + (chatOpen && active ? "hidden lg:flex" : "flex")) : "w-[calc(100vw-24px)] sm:w-[320px] h-[min(540px,calc(100vh-110px))] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col"}>
           {/* header */}
           <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200">
             <div className="flex items-center gap-2">
@@ -637,7 +639,7 @@ function myOnlineNow() {
             </div>
 
             <button
-              onClick={() => setOpen(false)}
+              onClick={() => workspace ? workspace.close() : setOpen(false)}
               className="text-slate-600 hover:text-slate-900"
               title="Close"
             >
@@ -796,7 +798,7 @@ function myOnlineNow() {
       {/* separate chat window next to dock (LinkedIn-style) */}
       {chatOpen && active && (
         /*<div className="fixed bottom-4 right-[485px] z-50 w-[650px] h-[540px] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col">*/
-        <div className="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-auto sm:right-[485px] z-50 w-auto sm:w-[650px] h-[calc(100vh-205px)] sm:h-[540px] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+        <div className={workspace?.active ? "w-full min-w-0 lg:flex-1 h-[min(540px,calc(100dvh-150px))] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col" : "fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-auto sm:right-[485px] z-50 w-auto sm:w-[650px] h-[calc(100vh-205px)] sm:h-[540px] bg-white shadow-2xl border border-slate-200 rounded-xl overflow-hidden flex flex-col"}>
         
           {/* chat header */}
           <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200">

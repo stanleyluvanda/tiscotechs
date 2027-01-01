@@ -1,12 +1,14 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/ScholarshipDetail.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useDetailSeo } from "../lib/seoMetadata.js";
 import { shouldSendTrackOnce } from "../lib/trackGate";
 import Footer from "../components/Footer";
-import GoogleSidebarAd from "../components/GoogleSidebarAd";
-import GoogleBannerAd from "../components/GoogleBannerAd";
-import GoogleInArticleAd from "../components/GoogleInArticleAd";
+
+
+
 import { listInternationalStudentNews } from "../utils/internationalStudentNewsApi";
 
 // ✅ Scholarships Details MUST use the Scholarships API base
@@ -1009,6 +1011,21 @@ useEffect(() => {
 
   const itemLabel = isFellowship ? "Fellowship" : "Scholarship";
 
+  // Size the first left ad using stable, published article text.
+  const tallDetailLeftAd = [
+    description, eligibility, benefits, howToApply, additionalInformation,
+  ]
+    .filter(value => typeof value === "string")
+    .map(value => value
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);/gi, " "))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim().length >= 2400;
+
+
 
   const detailBasePath = isFellowship ? "/fellowship" : "/scholarship";
 
@@ -1114,18 +1131,18 @@ useEffect(() => {
   <div className="mx-auto w-full max-w-[1400px] px-0 sm:px-4">
 
 
-  <div className="mx-auto w-full max-w-[1120px]">
+  <div className={publicAdClass("mx-auto w-full max-w-[1120px]", "2xl:max-w-[1500px]", true)}>
     <main className="min-w-0">
+<BannerAdPortal />
+
 
               {/* Banner ad before the scholarship title */}
-<div className="mx-auto w-full max-w-5xl px-3 pt-5 sm:px-4">
-  <GoogleBannerAd className="mx-auto w-full max-w-[970px]" />
-</div>
 
 
 
 
-              <div className="max-w-[1180px] mx-auto px-3 sm:px-4 pt-6 sm:pt-10 pb-5 sm:pb-7">
+
+              <div className={publicAdClass("max-w-[1180px] mx-auto px-3 sm:px-4 pt-6 sm:pt-10 pb-5 sm:pb-7", "2xl:max-w-[1500px]", true)}>
                 <div className="px-0 py-1 sm:py-2">
 
                    <div className="flex flex-col sm:flex-row sm:items-start gap-4">
@@ -1290,8 +1307,10 @@ useEffect(() => {
                 </div>
               </div>
 
-              <div className="max-w-[1180px] mx-auto px-3 sm:px-4 pb-12 sm:pb-16">
-  <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_321.333px]">
+              <div className={publicAdClass("max-w-[1180px] mx-auto px-3 sm:px-4 pb-12 sm:pb-16", "2xl:max-w-[1500px]", true)}>
+  <div className={publicAdClass("grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_321.333px]", "2xl:grid-cols-[200px_minmax(0,1fr)_321.333px] 2xl:gap-6", true)}>
+<PublicLeftAd tall={tallDetailLeftAd} />
+
     <div className="min-w-0 space-y-7">
       {/*<section className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm sm:p-6">*/}
         <section className="rounded-lg border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm sm:p-6">
@@ -1374,9 +1393,7 @@ useEffect(() => {
       </div>
     </section>
 
-    <div className="my-8">
-  <GoogleInArticleAd />
-</div>
+    <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
   </>
 )}
 
@@ -1450,9 +1467,7 @@ useEffect(() => {
       </div>
     </section>
 
-    <div className="my-8">
-  <GoogleInArticleAd />
-</div>
+    <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
   </>
 )}
 
@@ -1468,7 +1483,7 @@ useEffect(() => {
       )}
     </div>
 
-      <aside className="space-y-6 self-start lg:sticky lg:top-24 lg:pl-2">
+      <aside className={platformAdsLayoutEnabled() ? "space-y-6 lg:pl-2 self-stretch" : "space-y-6 self-start lg:sticky lg:top-24 lg:pl-2"}>
   {logo && (
 
     <div className="overflow-hidden border-y border-slate-200 bg-white shadow-sm sm:rounded-lg sm:border">
@@ -1530,10 +1545,7 @@ useEffect(() => {
         )}
       </div>
 
-    <GoogleSidebarAd
-  className="w-full"
-  minHeight={600}
-/>
+
 
       {/* Latest Student News */}
 <div className="overflow-hidden rounded-md border border-slate-200/60 bg-white shadow-sm">
@@ -1632,6 +1644,8 @@ useEffect(() => {
     </div>
   )}
 </div>
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
 </aside>
 </div>
 
@@ -1701,9 +1715,7 @@ useEffect(() => {
       })}
      </div>
 
-    <div className="mt-8">
-      <GoogleBannerAd className="mx-auto w-full max-w-[970px]" />
-    </div>
+
   </section>
 )}
 </div>

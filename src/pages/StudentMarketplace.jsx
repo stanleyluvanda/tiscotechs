@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 //import { Link, useNavigate } from "react-router-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { reportContent } from "../lib/moderationApi"; // (or wherever you placed it)
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+import PlatformGoogleAd from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 import {
   // fetchMarketplaceItems,   // ❌ no longer needed for initial load
   fetchMarketplacePage, // ✅ NEW (pagination)
@@ -2848,7 +2850,7 @@ const filtered =
                 Global Academic Platform
               </Link>
               <Link
-                to="/student-dashboard?tab=profile"
+                to="/student/dashboard?tab=profile"
                 className="inline-flex items-center justify-center w-full rounded px-3 py-1.5 border border-[#d7e4ea] bg-[#f8fbfc] text-[#244560] hover:bg-[#edf5f8] hover:border-[#b7d1de] transition-colors"
               >
                 View My Profile
@@ -2856,13 +2858,8 @@ const filtered =
             </CardBody>
           </Card>
 
-        <GoogleSidebarAd keepPlaceholder={false} />
-<div
-  className="sticky top-[160px] pt-2 overflow-hidden"
-  style={{ maxHeight: "calc(100vh - 160px - 24px)" }}
->
-  <GoogleSidebarAd keepPlaceholder={false} />
-</div>
+        <AcademicLeftAdRail placement="sidebar"  tall={(filtered)?.length >= 5}  contentCount={(filtered)?.length} />
+
 </aside>
 
         {/* CENTER: Composer + Feed */}
@@ -3295,7 +3292,7 @@ const filtered =
           Global Academic Platform
         </Link>
 
-        <Link to="/student-dashboard?tab=profile" className="rounded-xl border border-slate-200 px-4 py-3 text-sm">
+        <Link to="/student/dashboard?tab=profile" className="rounded-xl border border-slate-200 px-4 py-3 text-sm">
           Back to dashboard
         </Link>
       </div>
@@ -3355,7 +3352,10 @@ const filtered =
 </Card>
 
           {/*{filtered.map((item) => {*/}
-          {filtered.map((item, idx) => {
+          {((bannerRows) => (
+    <>
+      <BannerAdPortal enabled={bannerRows.length > 0} />
+      {bannerRows.map((item, idx) => {
             const sellerFromPost = item.seller && typeof item.seller === "object" ? item.seller : {};
 
             const seller = {
@@ -3794,7 +3794,7 @@ const filtered =
 )}
 
 {/*<Link to="/student-dashboard" className="ml-auto text-purple-600 underline">*/}
-<Link to="/student-dashboard" className="w-full text-center sm:w-auto sm:text-left sm:ml-auto text-purple-600 underline">
+<Link to="/student/dashboard" className="w-full text-center sm:w-auto sm:text-left sm:ml-auto text-purple-600 underline">
   Back to Dashboard
 </Link>
 </div>
@@ -3819,12 +3819,14 @@ const filtered =
            </CardBody>
          </Card>
          {(idx + 1) % 10 === 0 && (
-  <GoogleSidebarAd keepPlaceholder={false} />
+      <PlatformGoogleAd placement="feed" />
 )}
 </div>
         
           );
          })}
+    </>
+  ))(filtered)}
 
           {/* ✅ Auto-scroll pagination sentinel */}
            {cursor && (
@@ -3903,13 +3905,8 @@ const filtered =
           
           </Card>
 
-  <GoogleSidebarAd keepPlaceholder={false} />
-<div
-  className="sticky top-[160px] pt-2 overflow-hidden"
-  style={{ maxHeight: "calc(100vh - 160px - 24px)" }}
->
-  <GoogleSidebarAd keepPlaceholder={false} />
-</div>
+  <PlatformGoogleAd placement="sidebar" sticky  tall={(filtered)?.length >= 5} />
+
 </aside>
       </main>
 

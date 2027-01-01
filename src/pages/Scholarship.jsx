@@ -1,3 +1,6 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/Scholarship.jsx
 import { Fragment, useEffect, useMemo, useState } from "react";
 //import { Link } from "react-router-dom";
@@ -13,9 +16,9 @@ import {
   listAllScholarships,
   readScholarshipsCache,
 } from "../utils/scholarshipsApi";
-import GoogleSidebarAd from "../components/GoogleSidebarAd";
-import GoogleBannerAd from "../components/GoogleBannerAd";
-import GoogleScholarshipInFeedAd from "../components/GoogleScholarshipInFeedAd";
+
+
+
 // ✅ Google Ads (same component you used in dashboards)
 //import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
 
@@ -682,7 +685,7 @@ const trackScholarship = (id, type) => {
 
   return (
     /*<div className="min-h-screen bg-slate-50 pb-10">*/
-      <div className="min-h-screen bg-slate-50 pb-10 overflow-x-hidden">
+      <div className={publicAdClass("min-h-screen bg-slate-50 pb-10 overflow-x-hidden", "xl:overflow-x-clip", !loading && !err && items.length > 0)}>
       {/* TOP ADSENSE BANNER AREA */}
     
 
@@ -1041,7 +1044,10 @@ const trackScholarship = (id, type) => {
 
 
 
-       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
+       <div className={publicAdClass("grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]", "xl:grid-cols-[220px_minmax(0,1fr)_300px]", !loading && !err && items.length > 0)}>
+<BannerAdPortal enabled={!loading && !err && items.length > 0} />
+{platformAdsLayoutEnabled() && !loading && !err && items.length > 0 && <aside className="hidden xl:block min-w-0"><AcademicLeftAdRail placement="sidebar"  tall={items.length >= 5} contentCount={items.length} /></aside>}
+
   {/* LEFT VERTICAL ADS */}
   {/*<aside className="hidden xl:block">
     <div className="sticky top-24 space-y-6">
@@ -1051,24 +1057,11 @@ const trackScholarship = (id, type) => {
       />
     </div>
   </aside>*/}
-  <aside className="hidden xl:block">
-  <div className="sticky top-24 space-y-6">
-    {isExtraLargeScreen && (
-      <GoogleSidebarAd
-        className="w-full"
-        minHeight={600}
-      />
-    )}
-  </div>
-</aside>
+
 
           {/* MAIN LIST */}
 <main className="min-w-0">
- {canShowAds && (
-  <section className="overflow-hidden">
-    <GoogleBannerAd reserveSpace={false} />
-  </section>
-)}
+
 
   {/*<div className="mt-4">*/}
   <div className="mt-4 px-3 sm:px-0">
@@ -1209,13 +1202,9 @@ const trackScholarship = (id, type) => {
           </Link>
         </li>
 
-        {canShowAds &&
-          (index === 3 ||
-            (index > 3 && (index - 3) % 6 === 0)) && (
-            <li className="border-b border-slate-200/70 bg-white px-3 py-3 last:border-b-0">
-              <GoogleScholarshipInFeedAd />
-            </li>
-          )}
+        {(!loading && !err && items.length > 0) && (index + 1) % 5 === 0 && index + 1 < items.length && (
+<PlatformGoogleAd placement="feed" as="li" slot="8031660537" format="fluid" layoutKey="-fb+5w+4e-db+86" className="border-b border-slate-200/70 bg-white px-3" />
+)}
       </Fragment>
     );
   })}
@@ -1245,12 +1234,7 @@ const trackScholarship = (id, type) => {
           {/* RIGHT SIDEBAR */}
 <aside className="hidden xl:block">
   <div className="space-y-4">
-    {isExtraLargeScreen && (
-      <GoogleSidebarAd
-        className="w-full"
-        minHeight={600}
-      />
-    )}
+
 
               <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h3 className="text-sm font-bold text-slate-900">Popular scholarship Destinations</h3>
@@ -1286,7 +1270,9 @@ const trackScholarship = (id, type) => {
               </div>
               <RelatedGuideLinks />
             </div>
-          </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky tall={items.length >= 5} enabled={!loading && !err && items.length > 0} />
+</aside>
         </div>
       </div>
       {/* DISCLAIMER */}

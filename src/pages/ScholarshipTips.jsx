@@ -1,7 +1,9 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+
 
 const guides = [
   {
@@ -153,6 +155,8 @@ export default function ScholarshipTips() {
 
   return (
     <>
+<BannerAdPortal />
+
       <div
         className="fixed left-0 top-0 z-[9999] h-[3px] bg-[#D4AF37] transition-[width] duration-75"
         style={{ width: `${scrollProgress}%` }}
@@ -199,15 +203,7 @@ export default function ScholarshipTips() {
           </div>
         </section>
         {/* GOOGLE ADS - TOP */}
-<div className="mx-auto my-8 max-w-7xl px-4">
-  <GoogleSidebarAd
-    slot="8562818627"
-    label=""
-    className="bg-transparent"
-    minHeight={250}
-    keepPlaceholder={false}
-  />
-</div>
+
         {/* FEATURED GUIDE */}
         <section className="bg-white px-4 pt-12">
           <div className="mx-auto max-w-6xl">
@@ -377,6 +373,7 @@ export default function ScholarshipTips() {
             ))}
           </div>
         </section>
+            <PlatformGoogleAd placement="feed" slot="4919459228" format="horizontal" className="mx-auto max-w-[970px]" />
 
         {/* CATEGORY FILTERS */}
         <section className="bg-white px-4 py-8">
@@ -402,7 +399,7 @@ export default function ScholarshipTips() {
 
         {/* GUIDE GRID */}
         <section className="bg-white px-4 pb-16">
-          <div className="mx-auto max-w-6xl">
+          <div className={publicAdClass("mx-auto max-w-6xl", "2xl:max-w-[1500px]", true)}>
             <div className="mb-8 flex items-center justify-between">
               <h2 className="font-serif text-3xl font-extrabold text-slate-900">
                 All Guides
@@ -412,10 +409,13 @@ export default function ScholarshipTips() {
               </span>
             </div>
 
-            <div className="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
-              {filteredGuides.map((guide) => (
-                <Link
-                  key={guide.title}
+            <div className={publicAdClass("block", "2xl:grid 2xl:grid-cols-[200px_minmax(0,1fr)_220px] 2xl:gap-6", filteredGuides.length > 0)}>
+<PublicLeftAd enabled={filteredGuides.length > 0} tall={filteredGuides.length >= 6}  contentCount={filteredGuides.length} />
+<div className="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
+              {filteredGuides.map((guide, index) => (
+                <Fragment key={guide.title}>
+<Link
+
                   to={guide.link}
                   /*className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"*/
                   className="group overflow-hidden rounded-none border-y border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:rounded-2xl sm:border"
@@ -454,20 +454,16 @@ export default function ScholarshipTips() {
                     </div>
                   </div>
                 </Link>
+{(index + 1) % 6 === 0 && index + 1 < filteredGuides.length && <PlatformGoogleAd placement="feed" slot="4919459228" format="horizontal" className="col-span-full" />}
+</Fragment>
               ))}
             </div>
+<PublicLeftAd enabled={filteredGuides.length > 0} sticky tall={filteredGuides.length >= 6} />
+</div>
           </div>
         </section>
         {/* GOOGLE ADS - MID PAGE */}
-<div className="mx-auto my-10 max-w-7xl px-4">
-  <GoogleSidebarAd
-    slot="8562818627"
-    label=""
-    className="bg-transparent"
-    minHeight={250}
-    keepPlaceholder={false}
-  />
-</div>
+
 
         {/* ROADMAP */}
         <section className="bg-slate-50 px-4 py-14">
@@ -556,15 +552,7 @@ export default function ScholarshipTips() {
           </div>
         </section>
        {/* GOOGLE ADS - BOTTOM */}
-<div className="mx-auto my-10 max-w-7xl px-4">
-  <GoogleSidebarAd
-    slot="8562818627"
-    label=""
-    className="bg-transparent"
-    minHeight={250}
-    keepPlaceholder={false}
-  />
-</div>
+
         {/* NEWSLETTER */}
         <section className="bg-[#163A70] px-4 py-16 text-white">
           <div className="mx-auto max-w-4xl text-center">

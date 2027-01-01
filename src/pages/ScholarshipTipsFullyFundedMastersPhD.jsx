@@ -1,7 +1,9 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+
 
 
 
@@ -160,8 +162,10 @@ export default function FullyFundedMastersPhDApplicationGuide() {
   const [openFaq, setOpenFaq] = useState(null);
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-white text-slate-900">
-      <section className="relative mx-auto max-w-6xl px-4 py-10 lg:px-8">
+    <main className={platformAdsLayoutEnabled() ? "min-h-screen overflow-x-clip bg-white text-slate-900" : "min-h-screen overflow-x-hidden bg-white text-slate-900"}>
+<BannerAdPortal />
+
+      <section className={publicAdClass("relative mx-auto max-w-6xl px-4 py-10 lg:px-8", "2xl:max-w-[1500px]", true)}>
         <div className="text-sm text-slate-500">
           <Link to="/home" className="hover:text-blue-900">Home</Link>
           <span className="mx-2">›</span>
@@ -169,18 +173,23 @@ export default function FullyFundedMastersPhDApplicationGuide() {
           <span className="mx-2">›</span>
           <span>Fully Funded Master's &amp; PhD Guide</span>
         </div>
+<div className={publicAdClass("grid min-w-0 gap-x-8 gap-y-0 lg:grid-cols-[minmax(0,1fr)_320px]", "2xl:grid-cols-[200px_minmax(0,1fr)_320px] 2xl:gap-x-6 2xl:mt-10", true)}>
+<PublicLeftAd tall repeat={2} />
 
-        <div className="mt-10 w-fit rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-800">
+          <div className={publicAdClass("contents", "2xl:block 2xl:w-full 2xl:min-w-0 2xl:max-w-none", true)}>
+<div className="min-w-0 lg:col-span-2">
+
+        <div className={publicAdClass("mt-10 w-fit rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-800", "2xl:mt-0", true)}>
           Scholarship Tips &amp; Guides
         </div>
 
-        <h1 className="mt-8 max-w-4xl break-words font-serif text-[38px] font-bold leading-[1.12] text-slate-950 sm:text-4xl md:text-6xl">
+        <h1 className={publicAdClass("mt-8 max-w-4xl break-words font-serif text-[38px] font-bold leading-[1.12] text-slate-950 sm:text-4xl md:text-6xl", "2xl:max-w-none", true)}>
           Fully Funded{" "}
           <span className="italic text-[#163A70]">Master&apos;s &amp; PhD</span>{" "}
           Application Guide
         </h1>
 
-        <p className="mt-6 max-w-full break-words text-base leading-8 text-slate-700 sm:max-w-3xl sm:text-lg">
+        <p className={publicAdClass("mt-6 max-w-full break-words text-base leading-8 text-slate-700 sm:max-w-3xl sm:text-lg", "2xl:max-w-none", true)}>
           A complete end-to-end guide for international students applying for fully
           funded graduate study abroad — from choosing the right scholarships to
           preparing documents, approaching recommenders, and submitting a competitive
@@ -188,18 +197,8 @@ export default function FullyFundedMastersPhDApplicationGuide() {
         </p>
 
         {/* DESKTOP TOP-RIGHT GOOGLE AD */}
-<div className="hidden xl:block">
-  <div className="absolute right-4 top-[145px] w-[320px]">
-    <GoogleSidebarAd
-      slot="8562818627"
-      label=""
-      className="bg-transparent"
-      minHeight={280}
-      keepPlaceholder={false}
-    />
-  </div>
-</div>
-        <div className="mt-8 flex max-w-[720px] flex-wrap items-center gap-4 border-y border-slate-200 py-6">
+
+        <div className={publicAdClass("mt-8 flex max-w-[720px] flex-wrap items-center gap-4 border-y border-slate-200 py-6", "2xl:w-full 2xl:max-w-none", true)}>
           <div className="flex items-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#163A70] font-serif text-lg font-bold text-white">
               SK
@@ -224,28 +223,21 @@ export default function FullyFundedMastersPhDApplicationGuide() {
 
         {/* HERO IMAGE + RIGHT RESPONSIVE GOOGLE AD */}
         <div className="-mx-4 mt-8 mb-2 flex items-start gap-8 sm:mx-0">
-          <div className="max-w-full flex-1 sm:max-w-[720px]">
+          <div className={publicAdClass("max-w-full flex-1 sm:max-w-[720px]", "2xl:max-w-none", true)}>
             <img
   src="/images/Scholarship1.webp"
   alt="International students graduating from a university abroad"
-  className="h-[220px] w-full rounded-none object-cover shadow-sm sm:rounded-2xl md:h-[380px]"
+  className="h-[220px] w-full rounded-none object-cover shadow-sm sm:rounded-lg md:h-[380px]"
 />
           </div>
 
           {/* GOOGLE ADS - IMAGE RIGHT */}
-<div className="hidden w-[320px] shrink-0 xl:block">
-  <GoogleSidebarAd
-    slot="8562818627"
-    label=""
-    className="bg-transparent"
-    minHeight={280}
-    keepPlaceholder={false}
-  />
-</div>
+
         </div>
 
-        <div className="grid min-w-0 gap-8 overflow-hidden lg:grid-cols-[minmax(0,1fr)_320px]">
-          <article className="max-w-full overflow-hidden lg:max-w-3xl">
+
+</div>
+<article className={publicAdClass("max-w-full overflow-hidden lg:max-w-3xl", "2xl:w-full 2xl:min-w-0 2xl:max-w-none", true)}>
             <section id="possible" className="mt-6">
               <h2 className="font-serif text-3xl font-bold leading-tight text-slate-950">
                 Is a fully funded Master&apos;s or PhD really possible?
@@ -281,14 +273,7 @@ export default function FullyFundedMastersPhDApplicationGuide() {
                 </div>
               </div>
             </section>
-            <GoogleSidebarAd
-                
-                slot="8562818627"
-                label=""
-                 className="my-10 bg-transparent"
-                 minHeight={250}
-                keepPlaceholder={false}
-               />
+
 
             <hr className="my-12 border-slate-200" />
 
@@ -323,13 +308,7 @@ export default function FullyFundedMastersPhDApplicationGuide() {
                 ))}
               </div>
             </section>
-            <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-10 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-               />
+
 
             <hr className="my-12 border-slate-200" />
 
@@ -423,13 +402,7 @@ export default function FullyFundedMastersPhDApplicationGuide() {
                 ))}
               </div>
             </section>
-            <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-10 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-           />
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             <hr className="my-12 border-slate-200" />
 
@@ -466,13 +439,7 @@ export default function FullyFundedMastersPhDApplicationGuide() {
                 </div>
               </div>
             </section>
-            <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-10 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-           />
+
 
             <hr className="my-12 border-slate-200" />
 
@@ -534,13 +501,7 @@ export default function FullyFundedMastersPhDApplicationGuide() {
                 </div>
               </div>
             </section>
-           <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-10 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-           />
+           <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             <hr className="my-12 border-slate-200" />
 
@@ -636,13 +597,7 @@ export default function FullyFundedMastersPhDApplicationGuide() {
     })}
   </div>
 </section>
-  <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-10 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-           />
+
             <hr className="my-12 border-slate-200" />
 
             <section id="checklist">
@@ -662,17 +617,12 @@ export default function FullyFundedMastersPhDApplicationGuide() {
                 ))}
               </ul>
             </section>
-            <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-10 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>       
+
           </article>
+</div>
 
           <aside className="hidden lg:block">
-            <div className="sticky top-24 space-y-6">
+            <div className={platformAdsLayoutEnabled() ? "space-y-6" : "sticky top-24 space-y-6"}>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500">
                   In this guide
@@ -754,13 +704,13 @@ export default function FullyFundedMastersPhDApplicationGuide() {
               </div>
 
               {/* GOOGLE ADS - SIDEBAR RESPONSIVE */}
-             <GoogleSidebarAd
-  className="mx-auto mt-2 mb-0 max-w-[720px]"
-/>
+
 
               
             </div>
-          </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
+</aside>
         </div>
       </section>
 

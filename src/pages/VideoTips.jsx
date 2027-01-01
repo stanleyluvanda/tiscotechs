@@ -1,5 +1,8 @@
 // src/pages/VideoTips.jsx
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import PlatformGoogleAd, { platformAdsLayoutEnabled } from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 import { useNavigate } from "react-router-dom";
 import YouTubeEmbed from "../components/YouTubeEmbed";
 import { fetchPosts } from "../lib/postsApi"; // ✅ SERVER-backed (cross-browser)
@@ -84,9 +87,11 @@ export default function VideoTips() {
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   }, [videoPosts, user?.continent]);
 
+  const showVideoAds = visibleVideos.length > 0 && platformAdsLayoutEnabled(true);
+
   return (
     <div className="min-h-screen bg-[#f3f6fb]">
-      <main className="max-w-6xl mx-auto px-3 lg:px-5 py-6">
+      <main className={(showVideoAds ? "max-w-[1600px]" : "max-w-6xl") + " mx-auto px-3 lg:px-5 py-6"}>
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
@@ -115,10 +120,21 @@ export default function VideoTips() {
             No video tips are available for your audience yet.
           </div>
         ) : (
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {visibleVideos.map((v) => (
+          <div className={showVideoAds
+              ? "mt-4 xl:grid xl:grid-cols-[250px_minmax(0,1fr)_250px] xl:gap-5"
+              : "contents"}>
+            {showVideoAds && (
+              <aside className="hidden xl:block min-w-0">
+                <AcademicLeftAdRail placement="sidebar" video  tall={visibleVideos.length >= 12}  contentCount={visibleVideos.length} />
+              </aside>
+            )}
+            <div className={showVideoAds
+              ? "grid min-w-0 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-3 2xl:grid-cols-4 gap-4"
+              : "mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"}>
+            <BannerAdPortal enabled={showVideoAds} video />
+            {visibleVideos.map((v, index) => (
+              <Fragment key={v.id || v.createdAt}>
               <article
-                key={v.id || v.createdAt}
                 className="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col hover:border-slate-300 transition-colors"
               >
                 <div className="aspect-video w-full border-b border-slate-100">
@@ -148,7 +164,23 @@ export default function VideoTips() {
                   </div>
                 </div>
               </article>
+              {showVideoAds && (index + 1) % 10 === 0 && index + 1 < visibleVideos.length && (
+                <PlatformGoogleAd
+                  placement="feed"
+                  slot="4919459228"
+                  format="horizontal"
+                  className="col-span-full"
+                  video
+                />
+              )}
+              </Fragment>
             ))}
+            </div>
+            {showVideoAds && (
+              <aside className="hidden xl:block min-w-0">
+                <PlatformGoogleAd placement="sidebar" sticky video  tall={visibleVideos.length >= 12} />
+              </aside>
+            )}
           </div>
         )}
       </main>

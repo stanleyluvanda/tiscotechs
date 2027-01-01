@@ -1,38 +1,19 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 //ScholarshipTipsWinningSOP//
-import { useEffect } from "react";
+
 import { Link } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd";
 
-function ResponsiveAd({ slot, className = "" }) {
-  useEffect(() => {
-    try {
-      if (window.adsbygoogle) {
-        window.adsbygoogle.push({});
-      }
-    } catch {
-      // AdSense may not be ready yet
-    }
-  }, []);
 
-  return (
-    <div className={`w-full overflow-hidden ${className}`}>
-      <ins
-        className="adsbygoogle"
-        style={{ display: "block" }}
-        data-ad-client="ca-pub-2132263917593964"
-        data-ad-slot={slot}
-        data-ad-format="auto"
-        data-full-width-responsive="true"
-      />
-    </div>
-  );
-}
+
 
 export default function ScholarshipTipsWinningSOP() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-white text-slate-900">
+    <main className={platformAdsLayoutEnabled() ? "min-h-screen overflow-x-clip bg-white text-slate-900" : "min-h-screen overflow-x-hidden bg-white text-slate-900"}>
+<BannerAdPortal />
+
       {/*<section className="mx-auto max-w-6xl px-4 py-10 lg:px-8">*/}
-        <section className="relative mx-auto max-w-6xl px-4 py-10 lg:px-8">
+        <section className={publicAdClass("relative mx-auto max-w-6xl px-4 py-10 lg:px-8", "2xl:max-w-[1500px]", true)}>
         <div className="text-sm text-slate-500">
           <Link to="/home" className="hover:text-blue-900">Home</Link>
           <span className="mx-2">›</span>
@@ -40,20 +21,25 @@ export default function ScholarshipTipsWinningSOP() {
           <span className="mx-2">›</span>
           <span>Statement of Purpose</span>
         </div>
+<div className={publicAdClass("grid min-w-0 gap-x-8 gap-y-0 lg:grid-cols-[minmax(0,1fr)_320px]", "2xl:grid-cols-[200px_minmax(0,1fr)_320px] 2xl:gap-x-6 2xl:mt-10", true)}>
+<PublicLeftAd tall repeat={3} />
 
-        <div className="mt-10 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-800 w-fit">
+  <div className={publicAdClass("contents", "2xl:block 2xl:w-full 2xl:min-w-0 2xl:max-w-none", true)}>
+<div className="min-w-0 lg:col-span-2">
+
+        <div className={publicAdClass("mt-10 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-800 w-fit", "2xl:mt-0", true)}>
           Scholarship Tips & Guides
         </div>
 
         {/*<div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">*/}
 
-  <h1 className="mt-8 max-w-4xl break-words font-serif text-[38px] font-bold leading-[1.12] text-slate-950 sm:text-4xl md:text-6xl">
+  <h1 className={publicAdClass("mt-8 max-w-4xl break-words font-serif text-[38px] font-bold leading-[1.12] text-slate-950 sm:text-4xl md:text-6xl", "2xl:max-w-none", true)}>
   How to Write a{" "}
   <span className="italic text-[#163A70]">Winning</span>{" "}
   Statement of Purpose for Scholarship Applications
 </h1>
 
-<p className="mt-6 max-w-3xl text-lg leading-8 text-slate-700">
+<p className={publicAdClass("mt-6 max-w-3xl text-lg leading-8 text-slate-700", "2xl:max-w-none", true)}>
   Your Statement of Purpose is the one place in a scholarship application
   where you speak directly to the committee. This guide walks you through
   every section — with real examples, common mistakes, and what top
@@ -74,14 +60,10 @@ export default function ScholarshipTipsWinningSOP() {
   </div>
 </div>*/}
 {/* DESKTOP TOP-RIGHT GOOGLE AD */}
-<div className="hidden xl:block">
-  <div className="absolute right-4 top-[145px] w-[320px]">
-    <GoogleSidebarAd className="h-[280px]" />
-  </div>
-</div>
+
         
 
-<div className="mt-8 flex max-w-[720px] flex-wrap items-center gap-4 border-y border-slate-200 py-6">
+<div className={publicAdClass("mt-8 flex max-w-[720px] flex-wrap items-center gap-4 border-y border-slate-200 py-6", "2xl:w-full 2xl:max-w-none", true)}>
 
   <div className="flex items-center">
     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#163A70] font-serif text-lg font-bold text-white">
@@ -108,25 +90,16 @@ export default function ScholarshipTipsWinningSOP() {
  
 {/* HERO IMAGE + RIGHT RESPONSIVE GOOGLE AD */}
 <div className="mt-8 mb-2 flex items-start gap-8">
-  <div className="max-w-full flex-1 sm:max-w-[720px]">
+  <div className={publicAdClass("max-w-full flex-1 sm:max-w-[720px]", "2xl:max-w-none", true)}>
     <img
       src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=1200&q=80"
       alt="Student writing a scholarship statement of purpose"
-      className="h-[280px] w-full rounded-2xl object-cover shadow-sm md:h-[380px]"
+      className="h-[280px] w-full rounded-lg object-cover shadow-sm md:h-[380px]"
     />
   </div>
 
   {/* GOOGLE ADS - IMAGE RIGHT */}
-  <div className="hidden w-[320px] shrink-0 xl:block">
-    <ins
-      className="adsbygoogle"
-      style={{ display: "block" }}
-      data-ad-client="ca-pub-2132263917593964"
-      data-ad-slot="YOUR_IMAGE_RIGHT_SLOT"
-      data-ad-format="auto"
-      data-full-width-responsive="true"
-    />
-  </div>
+
 </div>
 
 {/*<ResponsiveAd
@@ -137,8 +110,9 @@ export default function ScholarshipTipsWinningSOP() {
           {/*<div className="grid gap-10 pt-12 lg:grid-cols-[minmax(0,1fr)_280px]">*/}
         {/*<div className="grid gap-8 pt-2 lg:grid-cols-[minmax(0,1fr)_320px]">*/}
         {/*<div className="grid gap-8 pt-0 lg:grid-cols-[minmax(0,1fr)_320px]">*/}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-  <article className="max-w-full overflow-hidden lg:max-w-3xl">
+
+</div>
+<article className={publicAdClass("max-w-full overflow-hidden lg:max-w-3xl", "2xl:w-full 2xl:min-w-0 2xl:max-w-none", true)}>
     {/*<section id="what-is-sop">*/}
 <section id="what-is-sop" className="mt-6">
     <h2 className="break-words font-serif text-2xl font-bold leading-tight text-slate-950 sm:text-3xl">
@@ -327,7 +301,8 @@ export default function ScholarshipTipsWinningSOP() {
 
   <hr className="my-12 border-slate-200" />
 
-  <section id="program-fit">
+  <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
+<section id="program-fit">
     <h2 className="font-serif text-3xl font-bold leading-tight text-slate-950">
       How to prove fit with the university or scholarship
     </h2>
@@ -488,6 +463,7 @@ export default function ScholarshipTipsWinningSOP() {
       </div>
     </div>
   </section>
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
 
   <hr className="my-12 border-slate-200" />
@@ -722,6 +698,7 @@ export default function ScholarshipTipsWinningSOP() {
 
 <hr className="my-12 border-slate-200" />
 
+<PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 <section id="mistakes">
   <h2 className="font-serif text-3xl font-bold leading-tight text-slate-950">
     The 7 most common mistakes — and how to fix them
@@ -801,11 +778,12 @@ export default function ScholarshipTipsWinningSOP() {
 
 
 </article>
+</div>
 
 
          
           <aside className="hidden lg:block">
-  <div className="sticky top-24 space-y-5">
+  <div className={platformAdsLayoutEnabled() ? "space-y-5" : "sticky top-24 space-y-5"}>
 
     {/* IN THIS ARTICLE */}
     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
@@ -902,14 +880,13 @@ export default function ScholarshipTipsWinningSOP() {
     </div>
 
     {/* GOOGLE ADS - SIDEBAR RESPONSIVE */}
-<GoogleSidebarAd
-  className="mx-auto mt-2 mb-0 w-full"
-  keepPlaceholder={false}
-/>
+
 
     {/* CTA */}
    
   </div>
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
 </aside>
         </div>
       </section>

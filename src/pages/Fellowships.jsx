@@ -1,3 +1,6 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/Fellowships.jsx
 //import { useEffect, useMemo, useState } from "react";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -9,9 +12,9 @@ import {
   listAllScholarships,
   readScholarshipsCache,
 } from "../utils/scholarshipsApi";
-import GoogleSidebarAd from "../components/GoogleSidebarAd";
-import GoogleBannerAd from "../components/GoogleBannerAd";
-import GoogleScholarshipInFeedAd from "../components/GoogleScholarshipInFeedAd";
+
+
+
 
 const CONTENT_TYPE = "FELLOWSHIP";
 const CONTINENT_NAMES = Object.keys(REGIONS);
@@ -528,9 +531,7 @@ const popularDestinations = [
       <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-900/60 to-slate-900/20" />
 
      <div className="relative mx-auto max-w-[1400px] px-3 sm:px-4 py-5 lg:py-6">
-  <div className="pointer-events-none absolute right-4 top-4 hidden h-[150px] w-[520px] max-h-[150px] max-w-[520px] overflow-hidden lg:block">
-    <GoogleBannerAd reserveSpace={false} />
-  </div>
+
 
   <div className="max-w-[720px] lg:max-w-[58%]">
     <h1
@@ -842,12 +843,11 @@ const popularDestinations = [
 
 
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
-        <aside className="hidden xl:block">
-  <div className="sticky top-24">
-    <GoogleSidebarAd className="w-full" minHeight={600} />
-  </div>
-</aside>
+      <div className={publicAdClass("grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]", "xl:grid-cols-[220px_minmax(0,1fr)_300px]", !loading && !err && items.length > 0)}>
+<BannerAdPortal enabled={!loading && !err && items.length > 0} />
+{platformAdsLayoutEnabled() && !loading && !err && items.length > 0 && <aside className="hidden xl:block min-w-0"><AcademicLeftAdRail placement="sidebar"  tall={items.length >= 5} contentCount={items.length} /></aside>}
+
+
 
       
 
@@ -995,17 +995,9 @@ const popularDestinations = [
 </Link>
         </li>
 
-        {canShowAds &&
-          (index === 3 ||
-            (index > 3 &&
-              (index - 3) % 6 === 0)) && (
-            <li
-              key={`ad-${index}`}
-              className="border-b border-slate-200/70 bg-white px-3 py-3 last:border-b-0"
-            >
-              <GoogleScholarshipInFeedAd />
-            </li>
-          )}
+        {(!loading && !err && items.length > 0) && (index + 1) % 5 === 0 && index + 1 < items.length && (
+<PlatformGoogleAd placement="feed" as="li" slot="8031660537" format="fluid" layoutKey="-fb+5w+4e-db+86" className="border-b border-slate-200/70 bg-white px-3" />
+)}
       
       </Fragment>
     );
@@ -1067,9 +1059,11 @@ const popularDestinations = [
               </div>
             </div>
             <RelatedGuideLinks />
-            <GoogleSidebarAd className="w-full" minHeight={600} />
+
           </div>
-        </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky enabled={!loading && !err && items.length > 0} />
+</aside>
       </div>
     </div>
 

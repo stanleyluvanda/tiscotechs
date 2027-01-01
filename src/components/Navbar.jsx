@@ -193,9 +193,6 @@ const link = ({ isActive }) =>
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  // Hide the advertisement strip only on the Academic Book Reader.
-const isAcademicBookReader =
-  location.pathname.startsWith("/platform/books/read/");
 
   const [user, setUser] = useState(() => loadNavbarUser());
   const [open, setOpen] = useState(false);
@@ -204,8 +201,6 @@ const isAcademicBookReader =
 
   // heights
   const NAV_H = 56;   // navbar height
-  const STRIP_H = 96; // banner height
-  const TOTAL_H = NAV_H + STRIP_H;
 
   useEffect(() => {
     const refresh = () => setUser(loadNavbarUser());
@@ -598,52 +593,13 @@ const isAcademicBookReader =
     </div>
   );
 
-  /* ===================== FULL-WIDTH BANNER STRIP (portal) ===================== */
-  const BannerStrip = (
-    <div
-      style={{
-        position: "fixed",
-        top: NAV_H,
-        left: 0,
-        right: 0,
-        height: STRIP_H,
-        zIndex: 999, // just below navbar
-        background: "#f3f8fc",
-        WebkitTransform: "translateZ(0)",
-      }}
-      className="border-b border-black/5"
-    >
-      <div
-  id="ad-banner"
-  className="hidden md:flex h-full w-full items-center justify-center"
->
-  <div className="h-[72px] md:h-[90px] w-[96%]" />
-</div>
-    </div>
-  );
-
-  {/*return (
+  // The navigation remains fixed. The optional ad row is in normal page flow
+  // so a sticky right sidebar ad and a fixed banner never stack together.
+  return (
     <>
       {createPortal(NavbarBar, document.body)}
-      {createPortal(BannerStrip, document.body)}
-      <div className="h-[56px] md:h-[152px]" />
+      <div className="h-[56px]" />
+      <div id="ad-banner" className="w-full" />
     </>
   );
-}*/}
-return (
-  <>
-    {createPortal(NavbarBar, document.body)}
-
-    {!isAcademicBookReader &&
-      createPortal(BannerStrip, document.body)}
-
-    <div
-      className={
-        isAcademicBookReader
-          ? "h-[56px]"
-          : "h-[56px] md:h-[152px]"
-      }
-    />
-  </>
-);
 }

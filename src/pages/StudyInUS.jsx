@@ -1,8 +1,10 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/StudyInUS.jsx
 import React, { useEffect, useState } from "react";
 //import React from "react";
 import { Link } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+
 
 /* ---------- tiny UI helpers ---------- */
 
@@ -309,7 +311,9 @@ export default function StudyInUS() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#FAF7F0] text-[#3D3A33]">
+    <div className={publicAdClass("min-h-screen overflow-x-hidden bg-[#FAF7F0] text-[#3D3A33]", "xl:overflow-x-clip")}>
+<BannerAdPortal />
+
       {/* FULL-WIDTH EDITORIAL HERO */}
       <header className="relative flex min-h-[520px] w-full items-center overflow-hidden bg-[#1E2A3D] sm:min-h-[560px]">
          <img
@@ -372,8 +376,10 @@ export default function StudyInUS() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-14 lg:px-8">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <main className={publicAdClass("mx-auto max-w-7xl px-4 py-14 lg:px-8", "2xl:max-w-[1500px]", true)}>
+        <div className={publicAdClass("grid gap-12 lg:grid-cols-[minmax(0,1fr)_360px]", "2xl:grid-cols-[200px_minmax(0,1fr)_360px] 2xl:gap-6", true)}>
+<PublicLeftAd tall repeat={3} />
+
           {/* LEFT — content */}
           <div className="space-y-12">
             <TocStrip />
@@ -433,13 +439,7 @@ export default function StudyInUS() {
   />
 </div>
 
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
 
 
@@ -483,13 +483,7 @@ export default function StudyInUS() {
   </p>
   <FactRow />
 </Section>
-           <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-8 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
 
  {/*<Section title="Why consider U.S. graduate programs (Master’s & PhD)">*/}
@@ -553,13 +547,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>   
-      <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-8 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
             
 <Section id="prepare-before-us" title="How to prepare before coming to the U.S.">
@@ -615,7 +603,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd className="my-2" />
+
 
 
 
@@ -658,13 +646,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+<PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
 {/*<Section title="Funding: Navigating Scholarships, Assistantships, and Financial Planning">*/}
 <Section id="funding" title="Funding: Scholarships, Assistantships, Financial Aid, and Planning">
@@ -699,13 +681,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 <Section id="cost-effective-options" title="Affordable options (public universities and tuition strategies)">
   <p>
     The price of study in the United States varies substantially by institution,
@@ -748,13 +724,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
 
 {/*<Section title="Visas: Managing Timelines, Documentation, and Compliance">*/}
@@ -791,13 +761,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 <Section id="f1-visa-interview" title="F-1 Visa Interview: Common Questions and Preparation">
   <p>
     The F-1 visa interview is usually brief, so applicants must explain their
@@ -888,13 +852,8 @@ export default function StudyInUS() {
     responses remain clear and consistent.
   </p>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
+
 
 {/*<Section title="Campus Life: Academic Culture, Support Systems, and Student Integration">*/}
 <Section id="campus" title="Campus Life: Academic Culture, Support, and Student Integration">
@@ -929,13 +888,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
 <Section id="arrival-checklist" title="Arrival Checklist: Preparing for a Smooth Transition">
   <p>
@@ -973,13 +926,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
             
 
@@ -1039,13 +986,7 @@ export default function StudyInUS() {
     marketing language on a general program page.
   </p>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+<PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
            <Section id="stem-advantages" title="Advantages of STEM programs for international students">
   <ul className="list-disc pl-5">
@@ -1070,13 +1011,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
             
 <Section id="select-academic-program" title="How to select an academic program">
@@ -1114,13 +1049,7 @@ export default function StudyInUS() {
     </li>
   </ul>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
            
             {/*<Section title="English proficiency (recommended tests)">*/}
@@ -1220,13 +1149,7 @@ export default function StudyInUS() {
     clearly, and participate fully in academic and professional settings.
   </p>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
 <Section id="cultural-shocks" title="Cultural adjustment for international students">
   <p>
@@ -1276,13 +1199,8 @@ export default function StudyInUS() {
     confidence to work respectfully across cultures.
   </p>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
+
 
 <Section id="first-90-days" title="How to Build Cultural Confidence in the First 90 Days">
   <p>
@@ -1341,13 +1259,7 @@ export default function StudyInUS() {
     develop independence, intercultural judgment, and durable academic habits.
   </p>
 </Section>
-<GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-2 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
+
 
             {/* Book a consultation — OPEN NEW TAB */}
             <Section id="book-consultation" title="Book a one hour consultation ($50)">
@@ -1382,7 +1294,7 @@ export default function StudyInUS() {
           
 
 {/* RIGHT — consultation card + ads */}
-<aside className="space-y-6 lg:sticky lg:top-24">
+<aside className={platformAdsLayoutEnabled() ? "space-y-6 self-stretch" : "space-y-6 lg:sticky lg:top-24"}>
   
   <div className="-mx-4 overflow-hidden rounded-none border-y border-[#DCD4C2] bg-white sm:mx-0 sm:rounded-md sm:border">
     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
@@ -1460,14 +1372,10 @@ export default function StudyInUS() {
   <RelatedGuideLinks />
   <SidebarOnThisPage />
 
-  <GoogleSidebarAd
-  slot="8562818627"
-  label=""
-  className="my-8 bg-transparent"
-  minHeight={250}
-  keepPlaceholder={false}
-/>
 
+
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
 </aside>
         </div>
       </main>

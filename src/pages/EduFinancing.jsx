@@ -1,7 +1,9 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/EduInfo.jsx
 import React, { useEffect } from "react";
 import { Link } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+
 
 
 /* ---------- Calendly URL (opens in new tab) ---------- */
@@ -34,6 +36,8 @@ export default function EduFinancing() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F6F8F7] text-slate-900">
+<BannerAdPortal />
+
       {/* ✅ FULL-WIDTH HERO (sharp background + clear text) */}
       <header className="relative flex min-h-[58vh] w-full items-center overflow-hidden border-b border-slate-200 md:min-h-[72vh]">
         {/* ✅ Background image (local first; if it’s low-res/missing, use a sharp U.S. campus fallback) */}
@@ -93,9 +97,11 @@ export default function EduFinancing() {
       </header>
 
       {/*<div className="max-w-6xl mx-auto px-4 py-10 flex-grow">*/}
-      <div className="mx-auto max-w-7xl flex-grow px-4 py-10 md:py-16">
+      <div className={publicAdClass("mx-auto max-w-7xl flex-grow px-4 py-10 md:py-16", "2xl:max-w-[1500px]", true)}>
         {/* 2-column layout: main + right sidebar */}
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16">
+        <div className={publicAdClass("grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16", "2xl:grid-cols-[200px_minmax(0,1fr)_340px] 2xl:gap-6", true)}>
+<PublicLeftAd tall repeat={2} />
+
           {/* MAIN CONTENT */}
           <main>
 
@@ -122,13 +128,7 @@ export default function EduFinancing() {
           for financing their studies.
         </p>
       </section>
-      <div className="my-8 border-y border-slate-200 py-6">
-  <GoogleSidebarAd
-    slot="4919459228"
-    minHeight={280}
-    keepPlaceholder={false}
-  />
-</div>
+
 
 
       {/* NEW INTRODUCTION CARD */}
@@ -154,13 +154,7 @@ export default function EduFinancing() {
           Whether a student secures one opportunity or several, combining available resources creates a practical, sustainable, and realistic financial strategy that supports long‑term academic and personal success.
         </p>
       </section>
-      <div className="my-8 border-y border-slate-200 py-6">
-  <GoogleSidebarAd
-    slot="4919459228"
-    minHeight={280}
-    keepPlaceholder={false}
-  />
-</div>
+      <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             {/* Card: Financing Options */}
             <section className={cardClass}>
@@ -242,13 +236,7 @@ export default function EduFinancing() {
 
             </section>
 
-            <div className="my-8 border-y border-slate-200 py-6">
-  <GoogleSidebarAd
-    slot="4919459228"
-    minHeight={280}
-    keepPlaceholder={false}
-  />
-</div>
+
 
             {/* Card: Strategy Combos */}
             <section className={cardClass}>
@@ -335,6 +323,7 @@ export default function EduFinancing() {
                     For many applicants, this blended approach transforms a competitive program into an affordable and strategically beneficial option.
                   </p>
                 </div>
+                <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
                 <div className={miniCardClass}>
                   <div className="flex items-center justify-between gap-3">
@@ -453,13 +442,7 @@ export default function EduFinancing() {
               </div>
             </section>
 
-            <div className="my-8 border-y border-slate-200 py-6">
-  <GoogleSidebarAd
-    slot="4919459228"
-    minHeight={280}
-    keepPlaceholder={false}
-  />
-</div>
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             {/* Card: How We Help */}
             <section className={cardClass}>
@@ -515,7 +498,7 @@ export default function EduFinancing() {
           {/* SIDEBAR (Right) */}
           <aside>
             {/*<div className="md:sticky md:top-24 space-y-6">*/}
-              <div className="space-y-6 lg:sticky lg:top-24">
+              <div className={platformAdsLayoutEnabled() ? "space-y-6" : "space-y-6 lg:sticky lg:top-24"}>
               {/* Image Card */}
               <div className={sidebarCardClass}>
                 <img
@@ -561,32 +544,16 @@ export default function EduFinancing() {
 
 
    {/* GOOGLE ADS AREA */}
-<div className="space-y-6">
-  <GoogleSidebarAd
-    slot="4919459228"
-    minHeight={600}
-    keepPlaceholder={false}
-  />
 
-  <GoogleSidebarAd
-    slot="4919459228"
-    minHeight={800}
-    keepPlaceholder={false}
-  />
-
-  <GoogleSidebarAd
-    slot="4919459228"
-    minHeight={1200}
-    keepPlaceholder={false}
-  />
-</div>
     
 
   
               
              </div>
   
-          </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
+</aside>
         </div>
       </div>
 

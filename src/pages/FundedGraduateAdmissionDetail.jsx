@@ -1,12 +1,15 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/FundedGraduateAdmissionDetail.jsx
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useDetailSeo } from "../lib/seoMetadata.js";
 import { shouldSendTrackOnce } from "../lib/trackGate";
 import Footer from "../components/Footer";
-import GoogleSidebarAd from "../components/GoogleSidebarAd";
-import GoogleBannerAd from "../components/GoogleBannerAd";
-import GoogleInArticleAd from "../components/GoogleInArticleAd";
+
+
+
 import { listInternationalStudentNews } from "../utils/internationalStudentNewsApi";
 
 // ✅ Same API base as scholarships (same Lambda)
@@ -697,6 +700,21 @@ const [newsError, setNewsError] = useState("");
     providerLogoData,
   } = item;
 
+
+  // Size the first left ad using stable, published article text.
+  const tallDetailLeftAd = [
+    description, eligibility, benefits, howToApply, additionalInformation,
+  ]
+    .filter(value => typeof value === "string")
+    .map(value => value
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);/gi, " "))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim().length >= 2400;
+
   const bannerSrc = imageUrl || imageData || "";
   const logo = providerLogoUrl || providerLogoData || "";
   const youtubeVideoId = getYouTubeVideoId(youtubeUrl);
@@ -769,20 +787,17 @@ const [newsError, setNewsError] = useState("");
               <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-4 lg:px-5">
 
 
-  <div className="grid grid-cols-1 gap-5 xl:grid-cols-[180px_minmax(0,1120px)_180px]">
-    <aside className="hidden xl:block">
-      <GoogleSidebarAd
-        className="sticky top-24 w-full"
-        minHeight={700}
-      />
-    </aside>
+  <div className={publicAdClass("grid grid-cols-1 gap-5", "xl:grid-cols-[200px_minmax(0,1fr)_220px]", true)}>
+{platformAdsLayoutEnabled() && <aside className="hidden xl:block min-w-0"><AcademicLeftAdRail placement="sidebar" tall={tallDetailLeftAd} /></aside>}
+
+
 
   <main className="min-w-0 w-full">
+<BannerAdPortal />
+
 
 {/* Banner above the funded opportunity title */}
-<div className="mx-auto w-full max-w-5xl px-0 sm:px-2 pt-4 pb-2">
-  <GoogleBannerAd className="mx-auto w-full max-w-[970px]" />
-</div>
+
 
 <div className="max-w-[1120px] mx-auto px-0 sm:px-2 py-2 sm:py-5 lg:py-6">
                 <div className="px-3 sm:px-5 lg:px-6">
@@ -976,9 +991,7 @@ const [newsError, setNewsError] = useState("");
       </div>
     </section>
 
-    <div className="my-6 px-3 sm:px-5 lg:px-6">
-      <GoogleInArticleAd />
-    </div>
+    <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
   </>
 )}
 
@@ -1020,9 +1033,7 @@ const [newsError, setNewsError] = useState("");
       </div>
     </section>
 
-    <div className="my-6 px-3 sm:px-5 lg:px-6">
-      <GoogleInArticleAd />
-    </div>
+    <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
   </>
 )}
 
@@ -1183,7 +1194,7 @@ const [newsError, setNewsError] = useState("");
                     </div>
 
                     {/* Sidebar Google Ad */}
-<GoogleSidebarAd className="w-full" minHeight={300} />
+
 
                     {recs.filter(
   (s) =>
@@ -1252,10 +1263,7 @@ const [newsError, setNewsError] = useState("");
   </div>
 )}
 
-<GoogleSidebarAd
-  className="w-full"
-  minHeight={600}
-/>
+
 
 
 {/* Latest Student News */}
@@ -1360,12 +1368,12 @@ const [newsError, setNewsError] = useState("");
                 </div>
               </div>
             </main>
-            <aside className="hidden xl:block">
-                  <GoogleSidebarAd className="sticky top-24 w-full" minHeight={700} />
-               </aside>
 
 
-          </div>
+
+
+{platformAdsLayoutEnabled() && <aside className="hidden xl:block min-w-0"><PlatformGoogleAd placement="sidebar" sticky tall /></aside>}
+</div>
         </div>
       </div>
 
@@ -1476,9 +1484,7 @@ const [newsError, setNewsError] = useState("");
       })}
 </div>
 
-    <div className="mt-8">
-      <GoogleBannerAd className="mx-auto w-full max-w-[970px]" />
-    </div>
+
   </section>
 )}
 

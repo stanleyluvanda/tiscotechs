@@ -1,12 +1,14 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/STEMMBA.jsx
 
 //import { useEffect } from "react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-const ADS_APPROVED = false;
-const ADSENSE_CLIENT = "ca-pub-2132263917593964";
-const DEFAULT_AD_SLOT = "8562818627";
+
+
+
 
 const quickCards = [
   {
@@ -526,34 +528,7 @@ const faqs = [
   },
 ];
 
-function ResponsiveAd({ slotId = DEFAULT_AD_SLOT, className = "" }) {
-  useEffect(() => {
-    if (!ADS_APPROVED) return;
 
-    try {
-      if (window.adsbygoogle) {
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-      }
-    } catch {
-      // AdSense may not be available in development or before approval.
-    }
-  }, []);
-
-  if (!ADS_APPROVED) return null;
-
-  return (
-    <div className={className}>
-      <ins
-        className="adsbygoogle"
-        style={{ display: "block" }}
-        data-ad-client={ADSENSE_CLIENT}
-        data-ad-slot={slotId}
-        data-ad-format="auto"
-        data-full-width-responsive="true"
-      />
-    </div>
-  );
-}
 
 
 function SectionTitle({ eyebrow, title, children }) {
@@ -578,14 +553,7 @@ function SectionTitle({ eyebrow, title, children }) {
   );
 }
 
-function SectionAd() {
-  return (
-    <ResponsiveAd
-      slotId="8562818627"
-      className="my-8 w-full border-y border-slate-200 py-5"
-    />
-  );
-}
+
 
 function QuickAnswerItem({ card, index }) {
   const accent =
@@ -650,6 +618,8 @@ export default function STEMMBA() {
 
   return (
     <main className="min-h-screen bg-[#F6F7F3] text-slate-900">
+<BannerAdPortal />
+
       {/* HERO */}
       <section className="relative overflow-hidden bg-[#153D49] text-white">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.20),transparent_35%),radial-gradient(circle_at_bottom_left,rgba(255,255,255,0.10),transparent_35%)]" />
@@ -691,12 +661,17 @@ export default function STEMMBA() {
         </div>
       </section>
 
-      <ResponsiveAd className="mx-auto max-w-[1100px] px-4 py-4" />
+
 
       {/* INTRODUCTION, SAME COLUMN MEASURES */}
-      <section className="mx-auto max-w-[1400px] px-4 pt-10 sm:px-6 lg:px-8">
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0 xl:pr-8">
+      <section className={publicAdClass("mx-auto max-w-[1400px] px-4 pt-10 sm:px-6 lg:px-8", "2xl:max-w-[1500px]", true)}>
+        <div className={publicAdClass("grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]", "2xl:grid-cols-[200px_minmax(0,1fr)_320px] 2xl:gap-6", true)}>
+          {platformAdsLayoutEnabled() && (
+            <aside className="hidden 2xl:block min-w-0 2xl:col-start-1">
+              <PlatformGoogleAd placement="sidebar" tall />
+            </aside>
+          )}
+          <div className={platformAdsLayoutEnabled() ? "min-w-0 2xl:col-start-2" : "min-w-0 xl:pr-8"}>
             <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#2E6E63]">
               MBA Admissions Guide
             </p>
@@ -748,7 +723,7 @@ export default function STEMMBA() {
               leadership and strategic management skills.
             </p>
 
-            <SectionAd />
+
 
             <p className="mt-7 text-lg leading-8 text-slate-600">
               Over the past several years, many U.S. business schools have redesigned their
@@ -761,7 +736,7 @@ export default function STEMMBA() {
               better align with the skills required in today's global economy.
             </p>
 
-            <SectionAd />
+
 
             <p className="mt-7 text-lg leading-8 text-slate-600">
               For international students, a STEM designated MBA can provide additional
@@ -783,13 +758,13 @@ export default function STEMMBA() {
               />
             </div>
 
-            <SectionAd />
+
           </div>
 
           {/* RIGHT SIDEBAR. IN THIS GUIDE REMAINS AS IS. */}
-          <aside className="hidden xl:block">
+          <aside className={publicAdClass("hidden xl:block", "2xl:col-start-3", true)}>
             <div className="sticky top-24 space-y-5">
-              <ResponsiveAd />
+
 
               <div className="rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-200">
 
@@ -848,15 +823,17 @@ export default function STEMMBA() {
                 </div>
               </div>
 
-              <ResponsiveAd />
+
             </div>
           </aside>
         </div>
       </section>
 
       {/* ARTICLE, SAME COLUMN MEASURES */}
-      <section className="mx-auto max-w-[1400px] px-4 pb-10 pt-8 sm:px-6 lg:px-8">
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <section className={publicAdClass("mx-auto max-w-[1400px] px-4 pb-10 pt-8 sm:px-6 lg:px-8", "2xl:max-w-[1500px]", true)}>
+        <div className={publicAdClass("grid gap-8", "xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[200px_minmax(0,1fr)_320px] 2xl:gap-6", true)}>
+<PublicLeftAd tall />
+
           <article className="min-w-0">
             <section id="quick-answer" className="scroll-mt-24 border-b border-slate-300 py-12 first:pt-0">
               <SectionTitle eyebrow="Quick answer" title="MBA STEM status depends on the exact program">
@@ -872,7 +849,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+
 
             <section id="how-it-works" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="How it works" title="How STEM MBA designation works">
@@ -938,7 +915,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             <section id="why-stem-mba" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="Why programs are changing" title="Why universities are creating STEM MBAs">
@@ -969,7 +946,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+
 
             <section id="benefits" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="Student value" title="Potential benefits of a STEM designated MBA">
@@ -996,7 +973,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+
 
             <section id="specializations" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="Specializations" title="Common STEM designated MBA areas">
@@ -1021,7 +998,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+
 
             <section id="comparison" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="Comparison" title="STEM MBA vs. non STEM MBA">
@@ -1067,7 +1044,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             <section id="universities" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="Universities" title="Universities with STEM designated MBA options">
@@ -1120,7 +1097,7 @@ export default function STEMMBA() {
               ) : null}
             </section>
 
-            <SectionAd />
+
 
             <section id="check-before-applying" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="Before applying" title="What international students should check">
@@ -1140,7 +1117,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+
 
             <section id="mistakes" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="Avoid these errors" title="Common mistakes when evaluating a STEM MBA">
@@ -1166,7 +1143,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+
 
             <section id="faq" className="scroll-mt-24 border-b border-slate-300 py-12">
               <SectionTitle eyebrow="FAQ" title="Common questions about STEM MBA programs" />
@@ -1181,7 +1158,7 @@ export default function STEMMBA() {
               </div>
             </section>
 
-            <SectionAd />
+
 
             <section id="disclaimer" className="scroll-mt-24 border-l-4 border-[#D4AF37] bg-[#F2EEE2] px-6 py-6">
               <h2 className="text-lg font-bold text-[#7A5B13]">Disclaimer</h2>
@@ -1194,16 +1171,10 @@ export default function STEMMBA() {
               </p>
             </section>
 
-            <SectionAd />
+
           </article>
 
-          <aside className="hidden xl:block">
-            <div className="sticky top-24 space-y-5">
-              <ResponsiveAd />
-              <ResponsiveAd slotId="8562818627" className="w-full" />
-              <ResponsiveAd />
-            </div>
-          </aside>
+          {platformAdsLayoutEnabled() && <aside className="hidden xl:block min-w-0"><PlatformGoogleAd placement="sidebar" sticky tall /></aside>}
         </div>
       </section>
 

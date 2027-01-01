@@ -1,5 +1,8 @@
 //src/pages/AcademicBookSharingPlatform.jsx//
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import PlatformGoogleAd from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 import { Link } from "react-router-dom";
 import Session from "supertokens-web-js/recipe/session";
 import {
@@ -2043,6 +2046,9 @@ const displayedBooksError = isSavedBooks
   : isMySharedBooks
     ? mySharedBooksError
     : booksError;
+const showBookAds = activeSection === "Browse All Books" &&
+  !displayedBooksLoading && !displayedBooksError && filteredDisplayedBooks.length > 0;
+
   // Load the next page of books shared by the logged-in user.
 const handleLoadMoreMySharedBooks = async () => {
   if (!mySharedBooksCursor || mySharedBooksLoadingMore || mySharedBooksLoading ||
@@ -2255,6 +2261,7 @@ if (publicBooksFilterKeyRef.current !== requestedFilterKey) {
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)_260px]">
 
         {/* LEFT SIDEBAR */}
+        <div className="min-w-0 flex flex-col">
         <aside className="h-fit overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
           <div className="bg-gradient-to-br from-[#142C4E] to-[#244A72] p-5 text-white">
             {/*<div className="text-xl font-bold tracking-tight">
@@ -2431,6 +2438,8 @@ if (publicBooksFilterKeyRef.current !== requestedFilterKey) {
 </div>
 
         </aside>
+        <AcademicLeftAdRail placement="sidebar" enabled={showBookAds}  tall={filteredDisplayedBooks.length >= 4}  contentCount={filteredDisplayedBooks.length} />
+        </div>
 
         {/* CENTER CONTENT */}
         <main className="min-w-0">
@@ -3054,10 +3063,11 @@ setBookFile(file);
     </div>
   ) : (
     <div className="grid grid-cols-1 gap-4">
-      {filteredDisplayedBooks.map((book) => (
+      <BannerAdPortal enabled={showBookAds} />
+      {filteredDisplayedBooks.map((book, index) => (
+        <Fragment key={book.pk}>
 
     <article
-  key={book.pk}
   className="overflow-hidden rounded-md border border-slate-200 bg-white p-4 shadow-sm"
 >
   {/*<div className="flex items-start gap-4">*/}
@@ -3231,6 +3241,10 @@ setBookFile(file);
 
     </div>
 </article>
+        {showBookAds && (index + 1) % 5 === 0 && index + 1 < filteredDisplayedBooks.length && (
+          <PlatformGoogleAd placement="feed" />
+        )}
+        </Fragment>
        ))}
     </div>
   )}
@@ -3390,6 +3404,7 @@ setBookFile(file);
     </ul>
   </section>
 
+  <PlatformGoogleAd placement="sidebar" sticky enabled={showBookAds}  tall={filteredDisplayedBooks.length >= 4} />
 </div>
 
       </div>

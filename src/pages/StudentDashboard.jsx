@@ -19,7 +19,9 @@ import StudentAlertsCTA from "../components/StudentAlertsCTA";
 import { computeUnreadForStudent } from "../lib/contactStore";
 import AccountSecurityCard from "../components/account/AccountSecurityCard.jsx";
 import VerifyGate from "../components/VerifyGate";
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+import PlatformGoogleAd from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AttachmentUploader from "../components/upload/AttachmentUploader"; // ⬅️ NEW
 //import { fetchPosts, createPost, deletePostOnServer } from "../lib/postsApi";
@@ -34,6 +36,7 @@ import {callAssistAI,callAssistAIChunked,sanitizeSimpleAiHtml,} from "../utils/a
 import LecturerMiniProfile from "../components/LecturerMiniProfile.jsx";
 //import {getConversation,listPeople,listThreads,markRead,sendMessage,} from "../lib/messagingApi";
 import MessagingDock from "../components/MessagingDock";
+import { useMessagingWorkspace, MessagingWorkspaceHeader } from "../components/DashboardMessagingWorkspace.jsx";
 
 const AiStudyAssistantEmbedded = lazy(() =>
   import("../components/AiStudyAssistantEmbedded.jsx")
@@ -2221,6 +2224,7 @@ async function callAssistAIChunked(action, text) {
 /* ================== MAIN ================== */
 export default function StudentDashboard() {
   const navigate = useNavigate();
+  const messagingWorkspace = useMessagingWorkspace("student");
   useNoIndex();
 
 
@@ -5289,7 +5293,9 @@ if (showingTab === "Top") {
 />
         {/*<main className="max-w-[1360px] mx-auto px-0 sm:px-3 lg:px-5 py-3 lg:py-6 grid grid-cols-1 lg:grid-cols-[260px_minmax(780px,1fr)_260px] gap-2 sm:gap-3 lg:gap-5">*/}
         {/*<main className="w-full max-w-[1420px] mx-auto px-0 sm:px-4 lg:px-5 py-3 lg:py-6 grid grid-cols-1 lg:grid-cols-[260px_minmax(800px,1fr)_260px] gap-2 sm:gap-3 lg:gap-5">*/}
-        <main className="w-full max-w-[1420px] mx-auto px-0 sm:px-4 lg:px-5 pt-1 pb-3 lg:pt-2 lg:pb-6 grid grid-cols-1 lg:grid-cols-[260px_minmax(800px,1fr)_260px] gap-2 sm:gap-3 lg:gap-5">
+        {messagingWorkspace.active && <MessagingWorkspaceHeader onBack={messagingWorkspace.close} />}
+      {!messagingWorkspace.active && (
+      <main className="w-full max-w-[1420px] mx-auto px-0 sm:px-4 lg:px-5 pt-1 pb-3 lg:pt-2 lg:pb-6 grid grid-cols-1 lg:grid-cols-[260px_minmax(800px,1fr)_260px] gap-2 sm:gap-3 lg:gap-5">
         {/* LEFT */}
         {/* LEFT - DESKTOP ONLY */}
        <aside className="hidden lg:block space-y-2 pb-24">
@@ -5584,24 +5590,10 @@ if (showingTab === "Top") {
 
            {/* Normal Google Ad card */}
 {showSidebarAds ? (
-  <GoogleSidebarAd
-    className="bg-transparent"
-    minHeight={250}
-    keepPlaceholder={false}
-  />
+  <AcademicLeftAdRail placement="sidebar" className="bg-transparent"  tall={(filtered)?.length >= 3}  contentCount={(filtered)?.length} />
 ) : null}
 
-{/* Sticky Google Ad card */}
-{showSidebarAds ? (
-  <div className="sticky top-[160px] pt-2">
-    <GoogleSidebarAd
-      slot="8562818627"
-      className="bg-transparent"
-      minHeight={600}
-      keepPlaceholder={false}
-    />
-  </div>
-) : null}
+
 </aside>
 
         {/* CENTER */}
@@ -6177,7 +6169,10 @@ onClick={onToggleFacultyOnly}
   </div>
 )}
 
-{filtered.map((p, idx) => (
+{((dashboardBannerRows) => (
+  <>
+    <BannerAdPortal enabled={dashboardBannerRows.length > 0} />
+    {dashboardBannerRows.map((p, idx) => (
   <div key={p.id}>
     <div
       ref={(el) => {
@@ -6255,27 +6250,13 @@ onClick={onToggleFacultyOnly}
     )}
   {/* Sponsored Google ad after every 3 posts */}
 {(idx + 1) % 5 === 0 && (
-  <div className="-mx-3 sm:mx-0 my-4">
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 bg-slate-50 px-3 py-1">
-        <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500">
-          Sponsored
-        </span>
-      </div>
-
-      <div className="px-3 py-2">
-        <GoogleSidebarAd
-          className="w-full"
-          minHeight={0}
-          keepPlaceholder={false}
-        />
-      </div>
-    </div>
-  </div>
+      <PlatformGoogleAd placement="feed" />
 )}
 
   </div>
 ))}
+  </>
+))(filtered)}
  </>
 )}
 
@@ -6457,26 +6438,13 @@ onClick={onToggleFacultyOnly}
 </div>
  {/* Normal Google Ad card */}
 {showSidebarAds ? (
-  <GoogleSidebarAd
-    className="bg-transparent"
-    minHeight={250}
-    keepPlaceholder={false}
-  />
+  <PlatformGoogleAd placement="sidebar" sticky className="bg-transparent"  tall={(filtered)?.length >= 3} />
 ) : null}
 
-{/* Sticky Google Ad card */}
-{showSidebarAds ? (
-  <div className="sticky top-[160px] pt-2">
-    <GoogleSidebarAd
-      slot="8562818627"
-      className="bg-transparent"
-      minHeight={600}
-      keepPlaceholder={false}
-    />
-  </div>
-) : null}
+
         </aside>
       </main>
+      )}
 
 
 
@@ -6704,7 +6672,7 @@ onClick={onToggleFacultyOnly}
     avatarUrl: user.photoUrl || "",
     scopeKey,
   }}
-/>
+ workspace={messagingWorkspace} />
     </div>
 </StudentCommunityVerificationProvider>
   );

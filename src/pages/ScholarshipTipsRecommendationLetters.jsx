@@ -1,12 +1,16 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 //ScholarshipTipsRecommendations.jsx//
 /*import { useEffect } from "react";*/
 import { Link } from "react-router-dom";
-import GoogleSidebarAd from "../components/GoogleSidebarAd";
+
 
 export default function ScholarshipTipsRecommendationLetters() {
   return (
     <main className="min-h-screen bg-white text-slate-900">
-      <section className="relative mx-auto max-w-6xl px-4 py-10 lg:px-8">
+<BannerAdPortal />
+
+      <section className={publicAdClass("relative mx-auto max-w-6xl px-4 py-10 lg:px-8", "2xl:max-w-[1500px]", true)}>
         <div className="text-sm text-slate-500">
           <Link to="/home" className="hover:text-blue-900">Home</Link>
           <span className="mx-2">›</span>
@@ -14,28 +18,29 @@ export default function ScholarshipTipsRecommendationLetters() {
           <span className="mx-2">›</span>
           <span>Recommendation Letters</span>
         </div>
+<div className={publicAdClass("grid min-w-0 gap-x-8 gap-y-0 lg:grid-cols-[minmax(0,1fr)_320px]", "2xl:grid-cols-[200px_minmax(0,1fr)_320px] 2xl:gap-x-6 2xl:mt-10", true)}>
+<PublicLeftAd tall repeat={3} />
 
-        <div className="mt-10 w-fit rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-800">
+          <div className={publicAdClass("contents", "2xl:block 2xl:w-full 2xl:min-w-0 2xl:max-w-none", true)}>
+<div className="min-w-0 lg:col-span-2">
+
+        <div className={publicAdClass("mt-10 w-fit rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-800", "2xl:mt-0", true)}>
           Letters & References
         </div>
 
-        <h1 className="mt-8 max-w-4xl font-serif text-4xl font-bold leading-tight text-slate-950 md:text-6xl">
+        <h1 className={publicAdClass("mt-8 max-w-4xl font-serif text-4xl font-bold leading-tight text-slate-950 md:text-6xl", "2xl:max-w-none", true)}>
           How to Get Strong Recommendation Letters
         </h1>
 
-        <p className="mt-6 max-w-3xl text-lg leading-8 text-slate-700">
+        <p className={publicAdClass("mt-6 max-w-3xl text-lg leading-8 text-slate-700", "2xl:max-w-none", true)}>
           A weak recommendation letter can sink an otherwise strong scholarship,
           Master&apos;s, or PhD application. Learn who to ask, how to brief them,
           and what makes a letter convincing to admission and funding committees.
         </p>
 
-        <div className="hidden xl:block">
-          <div className="absolute right-4 top-[220px] w-[320px]">
-            <GoogleSidebarAd className="h-[280px]" />
-          </div>
-        </div>
 
-        <div className="mt-8 flex max-w-[720px] items-center justify-between border-y border-slate-200 py-6">
+
+        <div className={publicAdClass("mt-8 flex max-w-[720px] items-center justify-between border-y border-slate-200 py-6", "2xl:w-full 2xl:max-w-none", true)}>
           <div className="flex items-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#163A70] font-serif text-lg font-bold text-white">
               SK
@@ -58,21 +63,20 @@ export default function ScholarshipTipsRecommendationLetters() {
         </div>
 
         <div className="mt-8 mb-2 flex items-start gap-8">
-          <div className="max-w-[720px] flex-1">
+          <div className={publicAdClass("max-w-[720px] flex-1", "2xl:max-w-none", true)}>
             <img
               src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&q=80"
               alt="Professor reviewing student documents to write a recommendation letter"
-              className="h-[280px] w-full rounded-2xl object-cover shadow-sm md:h-[380px]"
+              className="h-[280px] w-full rounded-lg object-cover shadow-sm md:h-[380px]"
             />
           </div>
 
-          <div className="hidden w-[320px] shrink-0 xl:block">
-            <GoogleSidebarAd />
-          </div>
+
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <article className="max-w-3xl">
+
+</div>
+<article className={publicAdClass("max-w-3xl", "2xl:w-full 2xl:min-w-0 2xl:max-w-none", true)}>
             <section id="why" className="mt-6">
               <h2 className="font-serif text-3xl font-bold leading-tight text-slate-950">
                 Why recommendation letters matter so much
@@ -316,9 +320,7 @@ export default function ScholarshipTipsRecommendationLetters() {
               </p>
             </section>
 
-            <GoogleSidebarAd
-              className="mx-auto my-10 max-w-[720px]"
-            />
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             <section id="brief">
               <h2 className="font-serif text-3xl font-bold leading-tight text-slate-950">
@@ -463,6 +465,7 @@ export default function ScholarshipTipsRecommendationLetters() {
                 </p>
               </div>
             </section>
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
 
             <hr className="my-12 border-slate-200" />
 
@@ -662,13 +665,12 @@ export default function ScholarshipTipsRecommendationLetters() {
               </div>
             </section>
 
-            <GoogleSidebarAd
-              className="mx-auto my-10 max-w-[720px]"
-            />
+            <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />
           </article>
+</div>
 
           <aside className="hidden lg:block">
-            <div className="sticky top-24 space-y-5">
+            <div className={platformAdsLayoutEnabled() ? "space-y-5" : "sticky top-24 space-y-5"}>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500">
                   In this article
@@ -750,9 +752,11 @@ export default function ScholarshipTipsRecommendationLetters() {
                 </div>
               </div>
 
-              <GoogleSidebarAd className="mx-auto max-w-[320px]" />
+
             </div>
-          </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
+</aside>
         </div>
       </section>
 

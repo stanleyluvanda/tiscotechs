@@ -1,3 +1,5 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/InternationalStudentNewsDetail.jsx
 
 import { useEffect, useMemo, useState } from "react";
@@ -5,7 +7,7 @@ import { Link, useParams } from "react-router-dom";
 import { useDetailSeo } from "../lib/seoMetadata.js";
 import { getInternationalStudentNewsBySlug } from "../utils/internationalStudentNewsApi";
 import Footer from "../components/Footer";
-import GoogleInArticleAd from "../components/GoogleInArticleAd";
+
 
 const relatedGuides = [
   {
@@ -311,40 +313,29 @@ export default function InternationalStudentNewsDetail() {
 );
 
 const inArticleAdPositions = useMemo(() => {
-  const htmlBlockIndexes = articleBlocks
-    .map((block, index) =>
-      block.type === "html" ? index : null
-    )
-    .filter((index) => index !== null);
-
-  if (htmlBlockIndexes.length === 0) {
-    return new Set();
-  }
-
-  const firstPosition =
-    htmlBlockIndexes[
-      Math.max(
-        0,
-        Math.ceil(htmlBlockIndexes.length * 0.25) - 1
-      )
-    ];
-
-  const secondPosition =
-    htmlBlockIndexes[
-      Math.max(
-        0,
-        Math.ceil(htmlBlockIndexes.length * 0.65) - 1
-      )
-    ];
-
-  return new Set(
-    [firstPosition, secondPosition].filter(
-      (position, index, positions) =>
-        Number.isInteger(position) &&
-        positions.indexOf(position) === index
-    )
-  );
-}, [articleBlocks]);
+    const blocks = articleBlocks.map((block, index) => ({
+      block,
+      index,
+      length: block.type === "html" ? String(block.html || "").replace(/<[^>]*>/g, "").trim().length : 0
+    })).filter(item => item.length > 0);
+    let remaining = blocks.reduce((sum, item) => sum + item.length, 0);
+    let since = 0;
+    let paragraphs = 0;
+    const positions = new Set();
+    for (const { block, index, length } of blocks) {
+      remaining -= length;
+      since += length;
+      paragraphs += 1;
+      // Only natural content boundaries, with meaningful content both before and after.
+      if (positions.size < 5 && since >= 1500 && paragraphs >= 3 &&
+          remaining >= 900 && /<\/(?:p|ul|ol|blockquote|div)>\s*$/i.test(block.html)) {
+        positions.add(index);
+        since = 0;
+        paragraphs = 0;
+      }
+    }
+    return positions;
+  }, [articleBlocks]);
 
 
 
@@ -456,9 +447,7 @@ const inArticleAdPositions = useMemo(() => {
           </div>
 
          {/* Ad above the article headline */}
-<div className="news-ad-slot mt-6">
-  <GoogleInArticleAd />
-</div>
+
           <h1 className="mt-7 max-w-5xl text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
   {article.title}
 </h1>
@@ -499,7 +488,10 @@ const inArticleAdPositions = useMemo(() => {
         </header>
 
         {/* Article content and sidebar */}
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:px-8">
+        <div className={publicAdClass("mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:px-8", "2xl:max-w-[1500px] 2xl:grid-cols-[200px_minmax(0,1fr)_320px] 2xl:gap-6", Boolean(article.articleHtml && String(article.articleHtml).replace(/<[^>]*>/g, "").trim().length >= 600))}>
+<PublicLeftAd enabled={Boolean(article.articleHtml && String(article.articleHtml).replace(/<[^>]*>/g, "").trim().length >= 600)} tall={String(article.articleHtml || "").replace(/<[^>]*>/g, "").trim().length >= 3000} repeat={String(article.articleHtml || "").replace(/<[^>]*>/g, "").trim().length >= 11000 ? 2 : 1} />
+<BannerAdPortal enabled={Boolean(article.articleHtml && String(article.articleHtml).replace(/<[^>]*>/g, "").trim().length >= 600)} />
+
           <div className="min-w-0">
             {article.imageUrl ? (
               <img
@@ -550,20 +542,14 @@ const inArticleAdPositions = useMemo(() => {
             }}
           />
 
-         {inArticleAdPositions.has(index) ? (
-  <div className="news-ad-slot my-8">
-    <GoogleInArticleAd />
-  </div>
-) : null}
+         {inArticleAdPositions.has(index) && <PlatformGoogleAd placement="article" slot="2683965087" format="fluid" />}
         </div>
       );
     })}
 
    
     {/* Bottom article ad: before official source and tags */}
-<div className="news-ad-slot my-8">
-  <GoogleInArticleAd />
-</div>
+
   </div>
 ) : (
   <div className="mt-10 rounded-lg border border-slate-200 bg-slate-50 p-6 text-sm leading-7 text-slate-600">
@@ -682,7 +668,9 @@ const inArticleAdPositions = useMemo(() => {
   </dl>
 </section>
             <RelatedGuideLinks />
-          </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky tall={String(article.articleHtml || "").replace(/<[^>]*>/g, "").trim().length >= 3000} enabled={Boolean(article.articleHtml && String(article.articleHtml).replace(/<[^>]*>/g, "").trim().length >= 600)} />
+</aside>
         </div>
      </article>
 

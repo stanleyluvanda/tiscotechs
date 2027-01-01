@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { listInternationalStudentNews } from "../utils/internationalStudentNewsApi";
 import Footer from "../components/Footer";
@@ -416,13 +418,17 @@ export default function InternationalStudentNews() {
             </p>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-[960px]">
+          <div className={publicAdClass("mx-auto w-full max-w-[960px]", "2xl:max-w-[1500px] 2xl:grid 2xl:grid-cols-[200px_minmax(0,1fr)_220px] 2xl:gap-5", !loading && !error && filteredNews.length > 0)}>
+<BannerAdPortal enabled={!loading && !error && filteredNews.length > 0} />
+<PublicLeftAd enabled={!loading && !error && filteredNews.length > 0} tall={filteredNews.length >= 5} repeat={Math.min(3, Math.max(1, Math.floor(filteredNews.length / 5)))}  contentCount={filteredNews.length} />
+
             {/* Centered news feed */}
             <div className="min-w-0 border-x border-slate-200 bg-white px-4 sm:px-6">
               <div className="divide-y divide-slate-200 border-y border-slate-200">
-                {filteredNews.map((article) => (
-                  <article
-                    key={article.id}
+                {filteredNews.map((article, index) => (
+                  <Fragment key={article.id}>
+<article
+
                     className="grid grid-cols-1 gap-5 py-6 sm:grid-cols-[250px_minmax(0,1fr)] sm:gap-6"
                   >
                     {/* Article image */}
@@ -529,6 +535,8 @@ export default function InternationalStudentNews() {
                       </div>
                     </div>
                   </article>
+{!error && (index + 1) % 4 === 0 && index + 1 < filteredNews.length && <PlatformGoogleAd placement="feed" slot="4919459228" format="horizontal" />}
+</Fragment>
                 ))}
               </div>
 
@@ -555,7 +563,9 @@ export default function InternationalStudentNews() {
               ) : null}
             </div>
 
-          </div>
+
+<PublicLeftAd enabled={!loading && !error && filteredNews.length > 0} sticky tall={filteredNews.length >= 5} />
+</div>
         )}
       </section>
    </main>

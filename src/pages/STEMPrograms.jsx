@@ -1,10 +1,12 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/STEMPrograms.jsx
 
 /*import { useEffect } from "react";*/
 import { Fragment, useEffect } from "react";
 import Footer from "../components/Footer.jsx";
 import { Link } from "react-router-dom";
-const CAN_SHOW_ADS = false;
+
 
 const stemCards = [
   {
@@ -101,32 +103,7 @@ const stemCards = [
 ];
 
 
-function ResponsiveSidebarAd({ slotId = "8562818627" }) {
-  useEffect(() => {
-    if (!CAN_SHOW_ADS) return;
 
-    try {
-      if (window.adsbygoogle) {
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  if (!CAN_SHOW_ADS) return null;
-
-  return (
-    <ins
-      className="adsbygoogle"
-      style={{ display: "block" }}
-      data-ad-client="ca-pub-2132263917593964"
-      data-ad-slot={slotId}
-      data-ad-format="auto"
-      data-full-width-responsive="true"
-    />
-  );
-}
 
 function SectionTitle({ children }) {
   return (
@@ -150,6 +127,8 @@ export default function STEMPrograms() {
 
   return (
     <div className="min-h-screen bg-[#F6F7F3] text-slate-900">
+<BannerAdPortal />
+
       {/* HERO */}
       <header className="relative overflow-hidden text-white">
         <div
@@ -236,8 +215,10 @@ export default function STEMPrograms() {
       </section>
 
       {/* MAIN CONTENT */}
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-14 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-16">
+      <div className={publicAdClass("mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8", "2xl:max-w-[1500px]", true)}>
+        <div className={publicAdClass("grid grid-cols-1 gap-14 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-16", "2xl:grid-cols-[200px_minmax(0,1fr)_300px] 2xl:gap-6", true)}>
+<PublicLeftAd tall repeat={3} />
+
           <main className="min-w-0">
             <section>
               <div className="border-b border-slate-300 pb-10">
@@ -269,9 +250,7 @@ export default function STEMPrograms() {
                 </div>
               </div>
 
-              <div className="my-8 min-h-0">
-                <ResponsiveSidebarAd slotId="8562818627" />
-              </div>
+
 
               <div>
                 {stemCards.map((card, index) => (
@@ -314,11 +293,7 @@ export default function STEMPrograms() {
                       </div>
                     </article>
 
-                    {(index + 1) % 2 === 0 && index !== stemCards.length - 1 ? (
-                      <div className="my-8 min-h-0">
-                        <ResponsiveSidebarAd slotId="8562818627" />
-                      </div>
-                    ) : null}
+                    {(index + 1) % 4 === 0 && index + 1 < stemCards.length && <PlatformGoogleAd placement="feed" slot="4919459228" format="horizontal" />}
                   </Fragment>
                 ))}
               </div>
@@ -381,8 +356,8 @@ export default function STEMPrograms() {
 
           {/* SIDEBAR */}
           <aside className="hidden xl:block">
-            <div className="sticky top-24 space-y-8">
-              <ResponsiveSidebarAd slotId="8562818627" />
+            <div className={platformAdsLayoutEnabled() ? "space-y-8" : "sticky top-24 space-y-8"}>
+
 
               <nav className="border-y border-slate-300 py-6">
                 <p className="text-center text-xs font-bold uppercase tracking-[0.16em] text-[#2E6E63]">
@@ -403,9 +378,11 @@ export default function STEMPrograms() {
                 </div>
               </nav>
 
-              <ResponsiveSidebarAd slotId="8562818627" />
+
             </div>
-          </aside>
+
+<PlatformGoogleAd placement="sidebar" sticky tall />
+</aside>
         </div>
       </div>
 

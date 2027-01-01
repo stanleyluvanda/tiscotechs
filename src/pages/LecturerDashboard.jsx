@@ -15,7 +15,9 @@ import { computeUnreadForLecturer } from "../lib/contactStore";
 import AccountSecurityCard from "../components/account/AccountSecurityCard.jsx";
 import VerifyGate from "../components/VerifyGate";
 import LecturerVerificationReminder from "../components/account/LecturerVerificationReminder.jsx";
-import GoogleSidebarAd from "../components/GoogleSidebarAd.jsx";
+import PlatformGoogleAd from "../components/PlatformGoogleAd.jsx";
+import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // ⬇️ NEW import
 import AttachmentUploader from "../components/upload/AttachmentUploader.jsx";
 import SingleImageUploader from "../components/upload/SingleImageUploader.jsx";
@@ -27,6 +29,7 @@ import useNoIndex from "../lib/useNoIndex";
 import { signOut } from "aws-amplify/auth";
 import Session from "supertokens-web-js/recipe/session";
 import MessagingDock from "../components/MessagingDock";
+import { useMessagingWorkspace, MessagingWorkspaceHeader } from "../components/DashboardMessagingWorkspace.jsx";
 import LecturerMiniProfile from "../components/LecturerMiniProfile.jsx";
 
 // ✅ ADD THIS HERE (top-level helper, before the component)
@@ -1159,6 +1162,7 @@ function cleanAiPlainText(text = "") {
 /* ------------------------ Main Component ------------------------- */
 export default function LecturerDashboard() {
   const navigate = useNavigate();
+  const messagingWorkspace = useMessagingWorkspace("lecturer");
   const handleLecturerSignOut = async () => {
     await logoutEverywhereClientOnly();
     navigate("/login?role=lecturer");
@@ -4599,6 +4603,8 @@ async function clearNotificationsServerBacked() {
 />
 
       {/* Keep total width tight and ensure equal margins on both sides */}
+      {messagingWorkspace.active && <MessagingWorkspaceHeader onBack={messagingWorkspace.close} />}
+      {!messagingWorkspace.active && (
       <main className="w-full max-w-[1450px] mx-auto px-0 sm:px-4 lg:px-5 pt-1 pb-6 lg:pt-2 grid grid-cols-1 lg:grid-cols-[275px_minmax(740px,1fr)_275px] gap-3 sm:gap-4 lg:gap-5">
         {/* LEFT: Profile + filters */}
         {/*<aside className="space-y-4 pb-24">*/}
@@ -4807,15 +4813,9 @@ async function clearNotificationsServerBacked() {
             </div>
           </details>
            {/* Normal Google Ad card */}
-<GoogleSidebarAd keepPlaceholder={false} />
+<AcademicLeftAdRail placement="sidebar"  tall={(filtered)?.length >= 3}  contentCount={(filtered)?.length} />
 
-{/* Sticky Google Ad card */}
-<div
-  className="sticky top-[160px] pt-2 overflow-hidden"
-  style={{ maxHeight: "calc(100vh - 160px - 24px)" }}
->
-  <GoogleSidebarAd keepPlaceholder={false} />
-</div>
+
 
         </aside>
 
@@ -5521,7 +5521,10 @@ async function clearNotificationsServerBacked() {
 
         
 
-{filtered.map((p, idx) => {
+{((dashboardBannerRows) => (
+  <>
+    <BannerAdPortal enabled={dashboardBannerRows.length > 0} />
+    {dashboardBannerRows.map((p, idx) => {
   const key = p.multiGroupId || p.id;
 
   return (
@@ -5585,14 +5588,13 @@ commentsCursor={
       </div>
 
       {(idx + 1) % 5 === 0 ? (
-        <GoogleSidebarAd
-          className="w-full"
-          keepPlaceholder={false}
-        />
+      <PlatformGoogleAd placement="feed" />
       ) : null}
     </React.Fragment>
   );
 })}
+  </>
+))(filtered)}
 
 {feedCursor && (
   <div
@@ -5686,17 +5688,12 @@ commentsCursor={
            </ul>
           </div> 
            {/* Normal Google Ad card */}
-<GoogleSidebarAd keepPlaceholder={false} />
+<PlatformGoogleAd placement="sidebar" sticky  tall={(filtered)?.length >= 3} />
 
-{/* Sticky Google Ad card */}
-<div
-  className="sticky top-[160px] pt-2 overflow-hidden"
-  style={{ maxHeight: "calc(100vh - 160px - 24px)" }}
->
-  <GoogleSidebarAd keepPlaceholder={false} />
-</div>
+
         </aside>
       </main>
+      )}
 
       {/* ✅ PART 4 — Notification bell + tray (PASTE HERE) */}
       <button
@@ -6259,7 +6256,7 @@ commentsCursor={
     avatarUrl: user?.avatarUrl || user?.photoUrl,
     scopeKey,
   }}
-/>
+ workspace={messagingWorkspace} />
     </div>
   );
 }

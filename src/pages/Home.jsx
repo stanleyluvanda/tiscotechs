@@ -1,3 +1,5 @@
+import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/Home.jsx
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -6,6 +8,8 @@ import { GraduationCap, Mail, Globe2 } from "lucide-react";
 export default function Home() {
   return (
     <div className="min-h-screen">
+<BannerAdPortal />
+
       {/* 1) HERO */}
       <section
   className="relative overflow-hidden bg-cover bg-center"
@@ -393,7 +397,8 @@ export default function Home() {
       </section>
 
       {/* 5) Customer stories teaser */}
-      <section className="border-y border-slate-200 bg-[#f6f9ff]">
+      <PlatformGoogleAd placement="feed" slot="4919459228" format="horizontal" className="mx-auto max-w-[970px]" />
+<section className="border-y border-slate-200 bg-[#f6f9ff]">
         <div className="max-w-7xl mx-auto px-4 lg:px-8 py-16">
           <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900 text-center">
             Transforming Education. Academic innovation. Real-world impact. Inspiring Success.
