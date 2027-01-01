@@ -1,4 +1,4 @@
-import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import PlatformGoogleAd, { platformAdsLayoutEnabled, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
 import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/ScholarshipDetail.jsx
 import { useEffect, useMemo, useState } from "react";
@@ -1128,10 +1128,13 @@ useEffect(() => {
 
       <div className="flex-1">
   {/*</div><div className="mx-auto w-full max-w-[1400px] px-3 sm:px-4">*/}
-  <div className="mx-auto w-full max-w-[1400px] px-0 sm:px-4">
+  <div className="mx-auto w-full max-w-[1400px] px-0 sm:px-4 2xl:max-w-[1600px] 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1120px)_minmax(0,1fr)] 2xl:gap-4">
+    <div className="hidden 2xl:block min-w-0 pt-8" aria-hidden={!platformAdsLayoutEnabled()}>
+      <PublicLeftAd tall={tallDetailLeftAd} />
+    </div>
 
 
-  <div className={publicAdClass("mx-auto w-full max-w-[1120px]", "2xl:max-w-[1500px]", true)}>
+  <div className="mx-auto w-full max-w-[1120px] min-w-0">
     <main className="min-w-0">
 <BannerAdPortal />
 
@@ -1142,7 +1145,7 @@ useEffect(() => {
 
 
 
-              <div className={publicAdClass("max-w-[1180px] mx-auto px-3 sm:px-4 pt-6 sm:pt-10 pb-5 sm:pb-7", "2xl:max-w-[1500px]", true)}>
+              <div className="max-w-[1180px] mx-auto px-3 sm:px-4 pt-6 sm:pt-10 pb-5 sm:pb-7">
                 <div className="px-0 py-1 sm:py-2">
 
                    <div className="flex flex-col sm:flex-row sm:items-start gap-4">
@@ -1307,9 +1310,8 @@ useEffect(() => {
                 </div>
               </div>
 
-              <div className={publicAdClass("max-w-[1180px] mx-auto px-3 sm:px-4 pb-12 sm:pb-16", "2xl:max-w-[1500px]", true)}>
-  <div className={publicAdClass("grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_321.333px]", "2xl:grid-cols-[200px_minmax(0,1fr)_321.333px] 2xl:gap-6", true)}>
-<PublicLeftAd tall={tallDetailLeftAd} />
+              <div className="max-w-[1180px] mx-auto px-3 sm:px-4 pb-12 sm:pb-16">
+  <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_321.333px]">
 
     <div className="min-w-0 space-y-7">
       {/*<section className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm sm:p-6">*/}
@@ -1645,7 +1647,6 @@ useEffect(() => {
   )}
 </div>
 
-<PlatformGoogleAd placement="sidebar" sticky tall />
 </aside>
 </div>
 
@@ -1724,6 +1725,11 @@ useEffect(() => {
 
 
           </div>
+          <aside className="hidden 2xl:block min-w-0 pt-8" aria-hidden={!platformAdsLayoutEnabled()}>
+  {platformAdsLayoutEnabled() && (
+    <PlatformGoogleAd placement="sidebar" sticky tall />
+  )}
+</aside>
         </div>
       </div>
 

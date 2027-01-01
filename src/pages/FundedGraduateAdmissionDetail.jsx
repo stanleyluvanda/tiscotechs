@@ -1,4 +1,4 @@
-import PlatformGoogleAd, { platformAdsLayoutEnabled, publicAdClass, PublicLeftAd } from "../components/PlatformGoogleAd.jsx";
+import PlatformGoogleAd, { platformAdsLayoutEnabled } from "../components/PlatformGoogleAd.jsx";
 import { AcademicLeftAdRail } from "../components/PlatformGoogleAd.jsx";
 import BannerAdPortal from "../components/BannerAdPortal.jsx";
 // src/pages/FundedGraduateAdmissionDetail.jsx
@@ -787,8 +787,10 @@ const [newsError, setNewsError] = useState("");
               <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-4 lg:px-5">
 
 
-  <div className={publicAdClass("grid grid-cols-1 gap-5", "xl:grid-cols-[200px_minmax(0,1fr)_220px]", true)}>
-{platformAdsLayoutEnabled() && <aside className="hidden xl:block min-w-0"><AcademicLeftAdRail placement="sidebar" tall={tallDetailLeftAd} /></aside>}
+  <div className="grid grid-cols-1 gap-5 xl:grid-cols-[200px_minmax(0,1fr)_220px]">
+<aside className="hidden xl:block min-w-0" aria-hidden={!platformAdsLayoutEnabled()}>
+  {platformAdsLayoutEnabled() && <AcademicLeftAdRail placement="sidebar" tall={tallDetailLeftAd} />}
+</aside>
 
 
 
@@ -1372,7 +1374,9 @@ const [newsError, setNewsError] = useState("");
 
 
 
-{platformAdsLayoutEnabled() && <aside className="hidden xl:block min-w-0"><PlatformGoogleAd placement="sidebar" sticky tall /></aside>}
+<aside className="hidden xl:block min-w-0" aria-hidden={!platformAdsLayoutEnabled()}>
+  {platformAdsLayoutEnabled() && <PlatformGoogleAd placement="sidebar" sticky tall />}
+</aside>
 </div>
         </div>
       </div>
